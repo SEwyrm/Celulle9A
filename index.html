@@ -1,911 +1,123 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Maison Abandonnée — Survival Horror</title>
-  <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body, html {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #000;
-      font-family: 'Courier New', Courier, monospace; color: #ddd;
-      touch-action: none; user-select: none; -webkit-user-select: none;
-    }
-    canvas { display: block; width: 100vw; height: 100vh; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Cache-cache</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #000; color: #d9d4ca; font-family: 'EB Garamond', Georgia, serif;
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  #view canvas { display: block; width: 100%; height: 100%; }
+  #view { position: fixed; inset: 0; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
-    #overlay {
-      position: fixed; inset: 0;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      background: radial-gradient(circle, rgba(38,16,8,0.93) 0%, #050404 100%);
-      z-index: 30; text-align: center; padding: 24px;
-    }
-    h1 {
-      font-size: clamp(1.7rem, 6vw, 2.7rem);
-      letter-spacing: 5px; color: #d65a31; margin: 0 0 12px 0;
-      text-transform: uppercase; text-shadow: 0 0 20px rgba(214,90,49,0.55);
-    }
-    p { max-width: 460px; font-size: clamp(0.82rem, 2.5vw, 0.95rem); line-height: 1.55; color: #ccc; margin: 6px 0; }
-    button.start-btn {
-      margin-top: 22px; padding: 14px 42px;
-      background: #8f3518; color: #fff; border: 1px solid #e06d43;
-      font-size: 1rem; letter-spacing: 3px; cursor: pointer;
-      text-transform: uppercase; border-radius: 4px;
-      box-shadow: 0 0 22px rgba(180,60,25,0.4);
-    }
-    button.start-btn:active { transform: scale(0.96); background: #b54520; }
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 3; text-shadow: 0 1px 6px #000; }
+  #objective { position: absolute; top: max(16px, env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); max-width: min(340px, 62vw); font-size: 1rem; opacity: .75; }
+  #dot { position: absolute; top: 50%; left: 50%; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #fff8; }
+  #prompt { position: absolute; top: calc(50% + 22px); left: 0; right: 0; text-align: center; font-size: 1.1rem; text-shadow: 0 0 4px #000, 0 0 10px #000; }
+  #hint { position: absolute; bottom: 24%; left: 12%; right: 12%; text-align: center; font-style: italic; font-size: 1.15rem; opacity: 0; transition: opacity .5s; }
+  #hint.on { opacity: 1; }
+  #gauges { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: 150px; display: grid; gap: 7px; }
+  .gauge { height: 2px; background: #fff2; transition: opacity .8s; }
+  .gauge i { display: block; height: 100%; background: #d9d4ca; }
+  #battery i { background: #d8b878; }
+  .gauge.quiet { opacity: 0; }
+  #banner { position: absolute; top: 28%; left: 16px; right: 16px; text-align: center; opacity: 0; transition: opacity 1s; }
+  #banner.on { opacity: 1; }
+  #banner h2 { font-weight: 400; font-size: clamp(1.6rem, 6vw, 2.6rem); letter-spacing: .04em; }
+  #banner p { opacity: .7; margin-top: 4px; }
 
-    #grain {
-      position: fixed; inset: 0; pointer-events: none; z-index: 5;
-      opacity: 0.055;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    #vignette {
-      position: fixed; inset: 0; pointer-events: none; z-index: 4;
-      background: radial-gradient(circle, transparent 50%, rgba(0,0,0,0.68) 100%);
-      transition: background 0.15s;
-    }
-    #flash {
-      position: fixed; inset: 0; background: #8a1010; opacity: 0;
-      pointer-events: none; z-index: 25; transition: opacity 0.15s;
-    }
-    #lvlBanner {
-      position: fixed; inset: 0; pointer-events: none; z-index: 22;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: rgba(5,4,3,0.9); opacity: 0; transition: opacity 0.5s;
-      text-align: center; padding: 20px;
-    }
-    #lvlBanner h2 { color: #e06d43; letter-spacing: 4px; font-size: clamp(1.3rem, 5vw, 2.1rem); margin: 0 0 8px 0; text-transform: uppercase; }
-    #lvlBanner div { color: #bbb; letter-spacing: 2px; font-size: 0.9rem; }
+  #closet { position: fixed; inset: 0; z-index: 2; pointer-events: none; display: none;
+    background: linear-gradient(90deg, #000 0 10%, #000a 20%, transparent 30% 47%, #000 49% 51%, transparent 53% 70%, #000a 80%, #000 90%),
+      repeating-linear-gradient(#050302ee 0 26px, #0000 32px 62px, #050302ee 68px); }
+  #closet.on { display: block; }
 
-    #closet-overlay {
-      position: fixed; inset: 0; pointer-events: none; z-index: 6; display: none;
-      background: repeating-linear-gradient(
-        to bottom,
-        rgba(0,0,0,0.93) 0px, rgba(0,0,0,0.93) 20px,
-        transparent 20px, transparent 34px
-      );
-      border-left: 15vw solid rgba(0,0,0,0.97);
-      border-right: 15vw solid rgba(0,0,0,0.97);
-    }
+  #pad { position: fixed; inset: 0; z-index: 4; display: none; }
+  .touch.playing #pad, .touch.playing #buttons, .touch.playing #bPause { display: block; }
+  .touch .keys { display: none; }
+  #ring { position: fixed; width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 1px solid #fff4; display: none; pointer-events: none; }
+  #ring.on { display: block; }
+  #knob { position: absolute; left: 34px; top: 34px; width: 42px; height: 42px; border-radius: 50%; background: #fff3; }
+  #buttons { position: fixed; z-index: 5; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: none; width: 150px; height: 150px; }
+  #buttons button { position: absolute; width: 68px; height: 68px; border-radius: 50%; border: 1px solid #fff4; background: #0007; font-size: .95rem; }
+  #bAct { right: 0; bottom: 0; opacity: .4; } #bAct.ready { opacity: 1; border-color: #fff; }
+  #bLight { right: 78px; bottom: 0; } #bRun { right: 0; bottom: 78px; } #bRun.held { background: #d9d4ca; color: #111; }
+  #bPause { position: fixed; z-index: 5; display: none; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 42px; height: 42px; font-size: 1.1rem; letter-spacing: 2px; opacity: .7; }
 
-    #hud {
-      position: fixed; top: max(12px, env(safe-area-inset-top));
-      left: max(12px, env(safe-area-inset-left));
-      right: max(12px, env(safe-area-inset-right));
-      z-index: 8; display: flex; justify-content: space-between; align-items: flex-start;
-      pointer-events: none; font-size: clamp(0.72rem, 2.2vw, 0.85rem);
-      text-shadow: 0 1px 4px #000;
-    }
-    .bars { display: flex; flex-direction: column; gap: 4px; width: clamp(110px, 28vw, 165px); }
-    .bar-label { font-size: 0.65rem; letter-spacing: 1px; display: flex; justify-content: space-between; }
-    .bar-wrap { background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.28); height: 7px; border-radius: 2px; overflow: hidden; }
-    .bar-fill { height: 100%; width: 100%; transition: width 0.08s linear; }
-    #batBar { background: #f2c94c; }
-    #stamBar { background: #56ccf2; }
-
-    #hiddenBadge {
-      display: none; margin-top: 6px; padding: 3px 8px;
-      background: rgba(120, 72, 34, 0.9); color: #fff;
-      font-size: 0.7rem; letter-spacing: 2px; border-radius: 2px;
-      width: fit-content;
-    }
-    #crosshair {
-      position: fixed; top: 50%; left: 50%; width: 5px; height: 5px;
-      background: rgba(255,255,255,0.5); border-radius: 50%;
-      transform: translate(-50%, -50%); z-index: 7; pointer-events: none;
-    }
-    #prompt {
-      position: fixed; top: 38%; left: 50%; transform: translateX(-50%);
-      z-index: 9; font-size: clamp(0.8rem, 2.6vw, 0.95rem); color: #fff;
-      background: rgba(0,0,0,0.82); padding: 7px 14px;
-      border: 1px solid rgba(255,255,255,0.35); border-radius: 4px;
-      display: none; pointer-events: none; text-align: center;
-      white-space: nowrap;
-    }
-
-    /* CONTRÔLES MOBILES */
-    #mobile-ui { position: fixed; inset: 0; z-index: 12; pointer-events: none; display: none; }
-    body.is-touch #mobile-ui { display: block; }
-    body.is-touch #pc-hint { display: none; }
-
-    #look-zone { position: fixed; top: 0; right: 0; width: 55%; height: 100%; pointer-events: auto; z-index: 11; }
-    #joy-base {
-      position: fixed;
-      left: max(22px, env(safe-area-inset-left));
-      bottom: max(26px, env(safe-area-inset-bottom));
-      width: 116px; height: 116px; border-radius: 50%;
-      background: rgba(255,255,255,0.08);
-      border: 2px solid rgba(255,255,255,0.22);
-      pointer-events: auto; touch-action: none;
-      display: flex; align-items: center; justify-content: center;
-    }
-    #joy-stick {
-      width: 48px; height: 48px; border-radius: 50%;
-      background: rgba(255,255,255,0.32);
-      border: 1px solid rgba(255,255,255,0.55);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
-      pointer-events: none;
-    }
-    #action-pad {
-      position: fixed;
-      right: max(18px, env(safe-area-inset-right));
-      bottom: max(24px, env(safe-area-inset-bottom));
-      display: grid; grid-template-columns: 62px 62px; gap: 12px;
-      pointer-events: none; z-index: 13;
-    }
-    .m-btn {
-      width: 62px; height: 62px; border-radius: 50%;
-      background: rgba(15,15,20,0.55);
-      border: 1.5px solid rgba(255,255,255,0.32);
-      color: #fff; font-size: 0.65rem; font-weight: bold;
-      letter-spacing: 0.5px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      pointer-events: auto; touch-action: none;
-      backdrop-filter: blur(4px);
-    }
-    .m-btn span.ico { font-size: 1.25rem; line-height: 1.1; }
-    .m-btn.active { background: rgba(242, 201, 76, 0.45); border-color: #f2c94c; }
-    .m-btn.sprint-on { background: rgba(86, 204, 242, 0.45); border-color: #56ccf2; }
-    #btnUse { opacity: 0.4; transition: opacity 0.15s, background 0.15s; }
-    #btnUse.ready { opacity: 1; background: rgba(46, 204, 113, 0.55); border-color: #2ecc71; }
-  </style>
+  .screen { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 24px; overflow: auto; }
+  .screen.on { display: flex; }
+  .screen h1 { font-weight: 400; font-size: clamp(2.8rem, 12vw, 6rem); line-height: 1; }
+  .screen h3 { font-weight: 400; font-size: 1.9rem; margin-bottom: 14px; }
+  .screen p { max-width: 430px; line-height: 1.6; margin-top: 16px; white-space: pre-line; }
+  .small { font-size: .92rem; opacity: .55; }
+  .link { font-size: 1.35rem; margin-top: 22px; padding: 6px 4px; border-bottom: 1px solid #d9d4ca55; }
+  .link:hover { border-color: #d9d4ca; } .link:disabled { opacity: .4; }
+  [hidden] { display: none !important; }
+  #menu { background: linear-gradient(90deg, #000e, #0009 55%, #0005); align-items: flex-start; text-align: left; padding-left: max(8vw, 28px); }
+  #pause, #end, #note, #keypad { background: #000c; }
+  #end { background: #000f; animation: in .8s; } @keyframes in { from { opacity: 0; } }
+  #paper { width: min(440px, 92vw); max-height: 70vh; overflow: auto; padding: 34px 30px; background: #d9cfb6; color: #2b2119; font: 500 1.6rem/1.35 'Caveat', cursive;
+    text-align: left; white-space: pre-line; transform: rotate(-1deg); box-shadow: 0 20px 60px #000, inset 0 0 60px #7a5a2c55; }
+  #paper.drawing { padding: 0; line-height: 0; }
+  #paper canvas { width: 100%; height: auto; }
+  #code { font-size: 2.6rem; letter-spacing: .1em; margin-bottom: 18px; } #code.bad { color: #c0392b; }
+  #keys { display: grid; grid-template-columns: repeat(3, 72px); gap: 10px; }
+  #keys button { height: 60px; border: 1px solid #fff3; border-radius: 6px; font-size: 1.5rem; }
+  #keys button:active { background: #fff2; }
+  input[type=range] { width: 200px; accent-color: #d9d4ca; margin-top: 8px; }
+</style>
 </head>
 <body>
-
-<div id="vignette"></div>
-<div id="grain"></div>
-<div id="flash"></div>
-<div id="closet-overlay"></div>
-<div id="crosshair"></div>
-<div id="prompt"></div>
-<div id="lvlBanner"><h2 id="bannerTitle">REZ-DE-CHAUSSÉE</h2><div id="bannerSub">Entrée & Salon délabré</div></div>
-
+<div id="view"></div>
+<div id="closet"></div>
+<div id="pad"><div id="ring"><div id="knob"></div></div></div>
 <div id="hud">
-  <div>
-    <div id="lvlLabel" style="color:#ff8a5b;font-weight:bold;letter-spacing:1px;">ÉTAGE 1/3</div>
-    <div id="objLabel" style="margin-top:2px;">Fusibles : <span id="fuseCount" style="color:#56ccf2;font-weight:bold;">0 / 2</span></div>
-    <div id="hiddenBadge">CACHÉ (ARMOIRE)</div>
-    <div id="pc-hint" style="color:#999;font-size:0.7rem;margin-top:4px;">ZQSD : Bouger | Shift : Courir | F : Lampe | E : Action</div>
-  </div>
-  <div class="bars">
-    <div class="bar-label" style="color:#f2c94c;"><span>BATTERIE</span><span id="batPct">100%</span></div>
-    <div class="bar-wrap"><div class="bar-fill" id="batBar"></div></div>
-    <div class="bar-label" style="color:#56ccf2;"><span>ENDURANCE</span><span id="stamPct">100%</span></div>
-    <div class="bar-wrap"><div class="bar-fill" id="stamBar"></div></div>
-  </div>
+  <div id="objective"></div>
+  <div id="dot"></div>
+  <div id="prompt"></div>
+  <div id="hint"></div>
+  <div id="gauges"><div class="gauge quiet" id="battery"><i></i></div><div class="gauge quiet" id="stamina"><i></i></div></div>
+  <div id="banner"><h2 id="bannerTitle"></h2><p id="bannerSub"></p></div>
 </div>
+<div id="buttons"><button id="bRun">courir</button><button id="bLight">lampe</button><button id="bAct">agir</button></div>
+<button id="bPause" aria-label="Pause">II</button>
 
-<div id="mobile-ui">
-  <div id="look-zone"></div>
-  <div id="joy-base"><div id="joy-stick"></div></div>
-  <div id="action-pad">
-    <div class="m-btn" id="btnLight"><span class="ico">🔦</span>LAMPE</div>
-    <div class="m-btn" id="btnUse"><span class="ico">✋</span>ACTION</div>
-    <div class="m-btn" id="btnSprint" style="grid-column: span 2; width: 136px; height: 50px; border-radius: 26px; flex-direction: row; gap: 8px;">
-      <span class="ico">🏃</span><span>COURIR</span>
-    </div>
+<div class="screen on" id="menu">
+  <h1>Cache-cache</h1>
+  <p>La pluie, une porte ouverte, une maison vide.<br>Puis la porte s'est refermée.</p>
+  <button class="link" id="start" disabled>Chargement…</button>
+  <button class="link" id="continue" hidden>Reprendre où j'en étais</button>
+  <p class="small">Mets un casque. Sons et images soudains.
+  <span class="keys">
+ZQSD : avancer · Maj : courir · E : agir · F : lampe</span></p>
+</div>
+<div class="screen" id="pause">
+  <h3>Pause</h3>
+  <label class="small">Volume<br><input type="range" id="volume" min="0" max="100" value="85"></label>
+  <button class="link" id="resume">Reprendre</button>
+  <button class="link" id="restart">Recommencer l'étage</button>
+</div>
+<div class="screen" id="note"><div id="paper"></div><button class="link" id="closeNote">Reposer</button></div>
+<div class="screen" id="keypad">
+  <div id="code"></div>
+  <div id="keys">
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button data-k="<">←</button><button data-k="0">0</button><button data-k="x">✕</button>
   </div>
 </div>
-
-<div id="overlay">
-  <h1>Maison Abandonnée</h1>
-  <p>Fouillez les <strong>3 étages du manoir</strong>, trouvez les <strong>fusibles</strong> pour déverrouiller la sortie et cachez-vous dans les <strong>armoires en bois</strong> quand l'hôte approche.</p>
-  <p style="font-size:0.78rem;color:#999;">Casque recommandé • Mobile & PC</p>
-  <button class="start-btn" id="startBtn">Forcer la porte</button>
-</div>
+<div class="screen" id="end"><h3 id="endTitle"></h3><p id="endText"></p><button class="link" id="retry">Réessayer</button></div>
 
 <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
-    }
-  }
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
 </script>
-
-<script type="module">
-  import * as THREE from 'three';
-
-  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
-  if (isTouch) document.body.classList.add('is-touch');
-
-  const CELL = 4.2;
-  const WALL_H = 3.6;
-
-  // Légende :
-  // # = mur de maison, . = parquet, P = départ, E = porte de sortie, M = hôte/monstre
-  // F = fusible, B = pile, L = armoire (cachette), S = sang, T = table/lit, C = meuble/caisses, K = bougie
-  const LEVELS = [
-    {
-      name: "REZ-DE-CHAUSSÉE",
-      sub: "Hall & Salle à manger • Trouvez 2 fusibles",
-      fogColor: 0x100c09,
-      wallColor: '#4a3c31',
-      floorColor: '#2c1e15',
-      ambientColor: 0x453528,
-      lightColor: 0xffa85c,
-      monsterSpeed: 1.85,
-      grid: [
-        "#########",
-        "#P..K..L#",
-        "#.#.#.#.#",
-        "#F..#..C#",
-        "###.#.###",
-        "#L.S.M.B#",
-        "#.#.###.#",
-        "#T..S..F#",
-        "####E####"
-      ]
-    },
-    {
-      name: "1ER ÉTAGE — CHAMBRES",
-      sub: "Couloir humide • Trouvez 3 fusibles",
-      fogColor: 0x0d0b0a,
-      wallColor: '#3f3833',
-      floorColor: '#241a14',
-      ambientColor: 0x3b3532,
-      lightColor: 0x8fb5c9,
-      monsterSpeed: 2.2,
-      grid: [
-        "###########",
-        "#P..S..T.L#",
-        "#.###.###.#",
-        "#F..#..K..#",
-        "###.#.#.#.#",
-        "#L..M.#..F#",
-        "#.#.###.###",
-        "#B.S..T..C#",
-        "#.#.###.#.#",
-        "#F..#..S.L#",
-        "#####E#####"
-      ]
-    },
-    {
-      name: "GRENIERS & CAVE",
-      sub: "Dernière épreuve • Trouvez 3 fusibles et sortez",
-      fogColor: 0x140807,
-      wallColor: '#3b2b25',
-      floorColor: '#1f1511',
-      ambientColor: 0x4a2a22,
-      lightColor: 0xff5a36,
-      monsterSpeed: 2.5,
-      grid: [
-        "###########",
-        "#P.S.C..L.#",
-        "#.###.###.#",
-        "#..F#..S.F#",
-        "#.#.#.###.#",
-        "#L..M..T..#",
-        "###.###.#.#",
-        "#B.S..#..K#",
-        "#.#.#.###.#",
-        "#F..S..L..#",
-        "#####E#####"
-      ]
-    }
-  ];
-
-  let scene, camera, renderer, flashlight, monster, doorMesh, doorLight;
-  let keys = {};
-  let yaw = 0, pitch = 0;
-  let isPlaying = false, isHidden = false;
-  let savedPosBeforeHide = new THREE.Vector3(), savedYawBeforeHide = 0;
-  let lightOn = true, battery = 100, stamina = 100;
-  let currentLevel = 0, fusesCollected = 0, fusesRequired = 0;
-  let worldGroup = null;
-  let wallBoxes = [], items = [], closets = [], flickeringLights = [], candleLights = [], waypoints = [];
-  let monsterTarget = null;
-  let exitPos = new THREE.Vector3();
-  let dustParticles;
-  let clock = new THREE.Clock();
-  let bobTimer = 0, stepCooldown = 0, heartbeatTimer = 0, creakTimer = 3.0;
-
-  let joyVec = { x: 0, y: 0 };
-  let mobileSprint = false;
-  let joyTouchId = null, lookTouchId = null;
-  let lastLookX = 0, lastLookY = 0;
-
-  let audioCtx, masterGain, reverbNode;
-
-  function createReverbImpulse(ctx, duration = 2.0, decay = 2.3) {
-    const length = ctx.sampleRate * duration;
-    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = impulse.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
-      }
-    }
-    return impulse;
-  }
-
-  function initAudio() {
-    if (audioCtx) {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      return;
-    }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AC();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.78;
-    masterGain.connect(audioCtx.destination);
-
-    reverbNode = audioCtx.createConvolver();
-    reverbNode.buffer = createReverbImpulse(audioCtx, 2.0, 2.4);
-    const revGain = audioCtx.createGain();
-    revGain.gain.value = 0.35;
-    reverbNode.connect(revGain);
-    revGain.connect(masterGain);
-
-    // Souffle de maison / vent dans les combles
-    const bufLen = audioCtx.sampleRate * 2;
-    const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
-    const nd = noiseBuf.getChannelData(0);
-    for (let i = 0; i < bufLen; i++) nd[i] = Math.random() * 2 - 1;
-    const wind = audioCtx.createBufferSource();
-    wind.buffer = noiseBuf; wind.loop = true;
-    const wFilter = audioCtx.createBiquadFilter();
-    wFilter.type = 'bandpass'; wFilter.frequency.value = 260; wFilter.Q.value = 1.8;
-    const wGain = audioCtx.createGain();
-    wGain.gain.value = 0.045;
-    wind.connect(wFilter); wFilter.connect(wGain); wGain.connect(reverbNode);
-    wind.start();
-  }
-
-  function playTone(fStart, fEnd, dur, type = 'sine', vol = 0.1, useReverb = false) {
-    if (!audioCtx) return;
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(fStart, now);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(1, fEnd), now + dur);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(gain); gain.connect(masterGain);
-    if (useReverb) gain.connect(reverbNode);
-    osc.start(now); osc.stop(now + dur + 0.02);
-  }
-
-  function createWoodTex(baseHex, planks = true) {
-    const size = 256;
-    const cMap = document.createElement('canvas');
-    const cBump = document.createElement('canvas');
-    cMap.width = cBump.width = size; cMap.height = cBump.height = size;
-    const ctxM = cMap.getContext('2d'); const ctxB = cBump.getContext('2d');
-    ctxM.fillStyle = baseHex; ctxM.fillRect(0, 0, size, size);
-    ctxB.fillStyle = '#808080'; ctxB.fillRect(0, 0, size, size);
-
-    if (planks) {
-      const count = 8;
-      const h = size / count;
-      for (let i = 0; i < count; i++) {
-        ctxM.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.12)' : 'rgba(255,220,180,0.04)';
-        ctxM.fillRect(0, i * h, size, h - 2);
-        ctxM.fillStyle = 'rgba(0,0,0,0.55)';
-        ctxM.fillRect(0, i * h + h - 2, size, 2);
-        ctxB.fillStyle = '#303030';
-        ctxB.fillRect(0, i * h + h - 2, size, 2);
-      }
-    }
-    for (let i = 0; i < 2400; i++) {
-      const x = Math.random() * size, y = Math.random() * size;
-      ctxM.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(120,90,65,0.08)';
-      ctxM.fillRect(x, y, 8 + Math.random() * 14, 1.5);
-    }
-    const wrap = (c) => {
-      const t = new THREE.CanvasTexture(c);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      return t;
-    };
-    return { map: wrap(cMap), bumpMap: wrap(cBump) };
-  }
-
-  function createBloodTex() {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const ctx = c.getContext('2d');
-    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 108);
-    g.addColorStop(0, 'rgba(90, 5, 5, 0.92)');
-    g.addColorStop(0.6, 'rgba(115, 8, 8, 0.72)');
-    g.addColorStop(1, 'rgba(50, 0, 0, 0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(128, 128, 108, 0, Math.PI * 2); ctx.fill();
-    return new THREE.CanvasTexture(c);
-  }
-
-  function createNoteTex(text) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(0,0,0,0)'; ctx.fillRect(0, 0, 512, 256);
-    ctx.font = 'bold 58px monospace';
-    ctx.fillStyle = 'rgba(140, 14, 14, 0.9)';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 125);
-    return new THREE.CanvasTexture(c);
-  }
-
-  function showBanner(title, sub) {
-    const b = document.getElementById('lvlBanner');
-    document.getElementById('bannerTitle').textContent = title;
-    document.getElementById('bannerSub').textContent = sub;
-    b.style.opacity = '1';
-    setTimeout(() => { b.style.opacity = '0'; }, 2400);
-  }
-
-  function initThree() {
-    scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 70);
-    renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.32;
-    document.body.appendChild(renderer.domElement);
-
-    const amb = new THREE.AmbientLight(0x453528, 0.95);
-    amb.name = 'ambLight';
-    scene.add(amb);
-    scene.add(new THREE.HemisphereLight(0x52453a, 0x1a110b, 0.6));
-
-    flashlight = new THREE.SpotLight(0xffe8c2, 14, 28, Math.PI / 4.3, 0.65, 1.0);
-    camera.add(flashlight);
-    flashlight.position.set(0.18, -0.14, 0);
-    flashlight.target.position.set(0, -0.06, -6);
-    camera.add(flashlight.target);
-    scene.add(camera);
-
-    const dustCount = isTouch ? 100 : 180;
-    const dustGeo = new THREE.BufferGeometry();
-    const dustPos = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i++) {
-      dustPos[i * 3] = (Math.random() - 0.5) * 44;
-      dustPos[i * 3 + 1] = Math.random() * 3.4;
-      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 44;
-    }
-    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-    dustParticles = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffddb5, size: 0.04, transparent: true, opacity: 0.35 }));
-    scene.add(dustParticles);
-
-    buildMonster();
-    loadLevel(0);
-
-    window.addEventListener('resize', onResize);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
-    document.addEventListener('mousemove', onMouseMove);
-    setupMobileControls();
-    animate();
-  }
-
-  function buildMonster() {
-    monster = new THREE.Group();
-    const coatMat = new THREE.MeshStandardMaterial({ color: 0x241d1b, roughness: 0.85 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x5c4740, roughness: 0.75 });
-    const bloodMat = new THREE.MeshStandardMaterial({ color: 0x700808, roughness: 0.35 });
-
-    const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.52, 1.85, 8), coatMat);
-    coat.position.y = 0.95;
-    const apronBlood = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 0.95, 8), bloodMat);
-    apronBlood.position.set(0, 1.15, 0.08);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), skinMat);
-    head.position.set(0, 2.15, 0.12); head.scale.set(0.88, 1.15, 1);
-
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff6a2b });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
-    eyeL.position.set(-0.08, 2.18, 0.33);
-    const eyeR = eyeL.clone(); eyeR.position.x = 0.08;
-
-    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.04, 1.45, 6), skinMat);
-    armL.position.set(-0.4, 1.2, 0.16); armL.rotation.x = 0.25; armL.rotation.z = 0.14; armL.name = 'armL';
-    const armR = armL.clone(); armR.position.x = 0.4; armR.rotation.z = -0.14; armR.name = 'armR';
-
-    const glow = new THREE.PointLight(0xff4d1a, 1.6, 5.5);
-    glow.position.set(0, 2.1, 0.5);
-
-    monster.add(coat, apronBlood, head, eyeL, eyeR, armL, armR, glow);
-    scene.add(monster);
-  }
-
-  function loadLevel(idx) {
-    currentLevel = idx;
-    const cfg = LEVELS[idx];
-    fusesCollected = 0; fusesRequired = 0; isHidden = false;
-    document.getElementById('closet-overlay').style.display = 'none';
-    document.getElementById('hiddenBadge').style.display = 'none';
-    document.getElementById('lvlLabel').textContent = `ÉTAGE ${idx + 1}/${LEVELS.length}`;
-
-    scene.background = new THREE.Color(cfg.fogColor);
-    scene.fog = new THREE.FogExp2(cfg.fogColor, 0.095);
-    const amb = scene.getObjectByName('ambLight');
-    if (amb) amb.color.setHex(cfg.ambientColor);
-
-    if (worldGroup) scene.remove(worldGroup);
-    worldGroup = new THREE.Group();
-    wallBoxes = []; items = []; closets = []; flickeringLights = []; candleLights = []; waypoints = [];
-
-    const wallTex = createWoodTex(cfg.wallColor, false);
-    const floorTex = createWoodTex(cfg.floorColor, true);
-    const bloodTex = createBloodTex();
-
-    const wallMat = new THREE.MeshStandardMaterial({ ...wallTex, bumpScale: 0.06, roughness: 0.88 });
-    const floorMat = new THREE.MeshStandardMaterial({ ...floorTex, bumpScale: 0.05, roughness: 0.72 });
-    const bloodMat = new THREE.MeshBasicMaterial({ map: bloodTex, transparent: true, depthWrite: false });
-    const closetMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.78 });
-    const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x2b1910, roughness: 0.85 });
-    const clothMat = new THREE.MeshStandardMaterial({ color: 0x9c8f7a, roughness: 0.92 });
-
-    const notes = ["IL EST EN BAS", "NE FAIS PAS DE BRUIT", "CACHE-TOI", "SORTIE ?"];
-    let noteIdx = 0;
-
-    const grid = cfg.grid;
-    const rows = grid.length, cols = grid[0].length;
-    const halfW = (cols * CELL) / 2, halfH = (rows * CELL) / 2;
-
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(cols * CELL, rows * CELL), floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(cols * CELL, rows * CELL), wallMat);
-    ceil.rotation.x = Math.PI / 2; ceil.position.y = WALL_H;
-    worldGroup.add(floor, ceil);
-
-    // Poutres apparentes au plafond
-    for (let r = 0; r < rows; r += 2) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(cols * CELL, 0.28, 0.35), woodDarkMat);
-      beam.position.set(0, WALL_H - 0.14, r * CELL - halfH + CELL / 2);
-      worldGroup.add(beam);
-    }
-
-    const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const ch = grid[r][c];
-        const x = c * CELL - halfW + CELL / 2;
-        const z = r * CELL - halfH + CELL / 2;
-
-        if (ch === '#') {
-          const w = new THREE.Mesh(wallGeo, wallMat);
-          w.position.set(x, WALL_H / 2, z);
-          worldGroup.add(w);
-          wallBoxes.push({ minX: x - CELL / 2, maxX: x + CELL / 2, minZ: z - CELL / 2, maxZ: z + CELL / 2 });
-
-          if (r > 0 && r < rows - 1 && c > 0 && c < cols - 1 && Math.random() > 0.76) {
-            const nTex = createNoteTex(notes[noteIdx % notes.length]);
-            noteIdx++;
-            const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.25), new THREE.MeshBasicMaterial({ map: nTex, transparent: true, depthWrite: false }));
-            plane.position.set(x, 1.7, z + CELL / 2 + 0.03);
-            worldGroup.add(plane);
-          }
-        } else {
-          waypoints.push(new THREE.Vector3(x, 0, z));
-        }
-
-        if (ch === 'P') {
-          camera.position.set(x, 1.65, z);
-          yaw = Math.PI; pitch = 0;
-        } else if (ch === 'M') {
-          monster.position.set(x, 0, z);
-        } else if (ch === 'E') {
-          exitPos.set(x, 0, z);
-          doorMesh = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.0, 0.35), new THREE.MeshStandardMaterial({ color: 0x8a1c14, emissive: 0x420a06 }));
-          doorMesh.position.set(x, 1.5, z + CELL / 2 - 0.3);
-          doorLight = new THREE.PointLight(0xff3b22, 4.5, 11);
-          doorLight.position.set(x, 2.2, z - 0.5);
-          worldGroup.add(doorMesh, doorLight);
-        } else if (ch === 'F') {
-          fusesRequired++;
-          const g = new THREE.Group();
-          const box = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.5, 0.22), new THREE.MeshStandardMaterial({ color: 0x33bbff, emissive: 0x0088ff, emissiveIntensity: 1.8 }));
-          const gl = new THREE.PointLight(0x33bbff, 3.0, 7.5);
-          g.add(box, gl); g.position.set(x, 1.15, z);
-          worldGroup.add(g); items.push({ type: 'fuse', mesh: g, collected: false });
-        } else if (ch === 'B') {
-          const g = new THREE.Group();
-          const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.34, 8), new THREE.MeshStandardMaterial({ color: 0xf2c94c, emissive: 0xaa8000, emissiveIntensity: 1.4 }));
-          const gl = new THREE.PointLight(0xf2c94c, 2.2, 6);
-          g.add(cyl, gl); g.position.set(x, 1.0, z);
-          worldGroup.add(g); items.push({ type: 'battery', mesh: g, collected: false });
-        } else if (ch === 'L') {
-          // Armoire en bois (cachette)
-          const g = new THREE.Group();
-          const body = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.35, 0.95), closetMat);
-          body.position.y = 1.17;
-          const slats = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.45, 0.06), new THREE.MeshBasicMaterial({ color: 0x120904 }));
-          slats.position.set(0, 1.72, 0.49);
-          g.add(body, slats); g.position.set(x, 0, z);
-          worldGroup.add(g); closets.push({ x, z });
-        } else if (ch === 'S') {
-          const decal = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 2.5), bloodMat);
-          decal.rotation.x = -Math.PI / 2; decal.rotation.z = Math.random() * Math.PI * 2;
-          decal.position.set(x, 0.02, z);
-          worldGroup.add(decal);
-        } else if (ch === 'T') {
-          // Lit / table ancienne
-          const g = new THREE.Group();
-          const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 2.1), woodDarkMat);
-          base.position.y = 0.275;
-          const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.16, 1.95), clothMat);
-          blanket.position.y = 0.62;
-          const stain = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.9), bloodMat);
-          stain.rotation.x = -Math.PI / 2; stain.position.set(0, 0.72, 0.15);
-          g.add(base, blanket, stain); g.position.set(x, 0, z);
-          worldGroup.add(g);
-        } else if (ch === 'C') {
-          const chest = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.85, 0.85), woodDarkMat);
-          chest.position.set(x, 0.425, z);
-          worldGroup.add(chest);
-        } else if (ch === 'K') {
-          // Bougie sur table basse
-          const table = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.9), woodDarkMat);
-          table.position.set(x, 0.275, z);
-          const flame = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
-          flame.position.set(x, 0.66, z);
-          const cl = new THREE.PointLight(0xff9b3d, 2.4, 8);
-          cl.position.set(x, 0.9, z);
-          worldGroup.add(table, flame, cl);
-          candleLights.push(cl);
-        }
-
-        if (ch !== '#' && (r + c) % 4 === 0) {
-          const l = new THREE.PointLight(cfg.lightColor, 3.2, 12);
-          l.position.set(x, 3.25, z);
-          worldGroup.add(l); flickeringLights.push(l);
-        }
-      }
-    }
-
-    document.getElementById('fuseCount').textContent = `0 / ${fusesRequired}`;
-    scene.add(worldGroup);
-    monsterTarget = waypoints[Math.floor(Math.random() * waypoints.length)];
-    showBanner(cfg.name, cfg.sub);
-  }
-
-  function collidesWall(nx, nz, radius = 0.58) {
-    for (const b of wallBoxes) {
-      if (nx + radius > b.minX && nx - radius < b.maxX && nz + radius > b.minZ && nz - radius < b.maxZ) return true;
-    }
-    return false;
-  }
-
-  function toggleLight() {
-    if (battery <= 0 && !lightOn) return;
-    lightOn = !lightOn;
-    flashlight.visible = lightOn;
-    document.getElementById('btnLight').classList.toggle('active', lightOn);
-    playTone(lightOn ? 880 : 520, 120, 0.04, 'square', 0.07);
-  }
-
-  function performAction() {
-    if (!isPlaying) return;
-    if (isHidden) {
-      isHidden = false;
-      camera.position.copy(savedPosBeforeHide); yaw = savedYawBeforeHide;
-      document.getElementById('closet-overlay').style.display = 'none';
-      document.getElementById('hiddenBadge').style.display = 'none';
-      playTone(210, 120, 0.16, 'triangle', 0.12, true);
-      return;
-    }
-    for (const it of items) {
-      if (!it.collected && camera.position.distanceTo(it.mesh.position) < 2.8) {
-        it.collected = true; it.mesh.visible = false;
-        if (it.type === 'fuse') {
-          fusesCollected++;
-          document.getElementById('fuseCount').textContent = `${fusesCollected} / ${fusesRequired}`;
-          playTone(460, 920, 0.18, 'sine', 0.14, true);
-          if (fusesCollected >= fusesRequired) {
-            doorMesh.material.color.setHex(0x16a34a);
-            doorMesh.material.emissive.setHex(0x0a662b);
-            doorLight.color.setHex(0x22ff66);
-          }
-        } else {
-          battery = Math.min(100, battery + 55);
-          playTone(580, 1100, 0.14, 'sine', 0.12);
-        }
-        return;
-      }
-    }
-    for (const lk of closets) {
-      if (Math.hypot(camera.position.x - lk.x, camera.position.z - lk.z) < 2.6) {
-        isHidden = true;
-        savedPosBeforeHide.copy(camera.position); savedYawBeforeHide = yaw;
-        camera.position.set(lk.x, 1.68, lk.z + 0.1); pitch = 0;
-        document.getElementById('closet-overlay').style.display = 'block';
-        document.getElementById('hiddenBadge').style.display = 'block';
-        playTone(140, 85, 0.18, 'triangle', 0.14, true);
-        return;
-      }
-    }
-  }
-
-  function onKeyDown(e) {
-    keys[e.code] = true;
-    if (e.code === 'KeyF') toggleLight();
-    if (e.code === 'KeyE') performAction();
-  }
-
-  function onMouseMove(e) {
-    if (!isPlaying || isHidden || document.pointerLockElement !== renderer.domElement) return;
-    yaw -= e.movementX * 0.0022;
-    pitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch - e.movementY * 0.0022));
-  }
-
-  function setupMobileControls() {
-    const joyBase = document.getElementById('joy-base'), joyStick = document.getElementById('joy-stick');
-    const lookZone = document.getElementById('look-zone');
-    const btnLight = document.getElementById('btnLight'), btnUse = document.getElementById('btnUse'), btnSprint = document.getElementById('btnSprint');
-    const maxR = 40;
-
-    const updateJoy = (touch) => {
-      const rect = joyBase.getBoundingClientRect();
-      let dx = touch.clientX - (rect.left + rect.width / 2), dy = touch.clientY - (rect.top + rect.height / 2);
-      const d = Math.hypot(dx, dy);
-      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
-      joyVec.x = dx / maxR; joyVec.y = dy / maxR;
-    };
-
-    joyBase.addEventListener('touchstart', (e) => { e.preventDefault(); if (joyTouchId === null) { joyTouchId = e.changedTouches[0].identifier; updateJoy(e.changedTouches[0]); } }, { passive: false });
-    joyBase.addEventListener('touchmove', (e) => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === joyTouchId) updateJoy(t); }, { passive: false });
-    const endJoy = (e) => { for (const t of e.changedTouches) if (t.identifier === joyTouchId) { joyTouchId = null; joyVec.x = 0; joyVec.y = 0; joyStick.style.transform = 'translate(0px, 0px)'; } };
-    joyBase.addEventListener('touchend', endJoy); joyBase.addEventListener('touchcancel', endJoy);
-
-    lookZone.addEventListener('touchstart', (e) => { e.preventDefault(); if (lookTouchId === null) { const t = e.changedTouches[0]; lookTouchId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY; } }, { passive: false });
-    lookZone.addEventListener('touchmove', (e) => {
-      e.preventDefault(); if (!isPlaying || isHidden) return;
-      for (const t of e.changedTouches) if (t.identifier === lookTouchId) {
-        yaw -= (t.clientX - lastLookX) * 0.0052;
-        pitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch - (t.clientY - lastLookY) * 0.0042));
-        lastLookX = t.clientX; lastLookY = t.clientY;
-      }
-    }, { passive: false });
-    const endLook = (e) => { for (const t of e.changedTouches) if (t.identifier === lookTouchId) lookTouchId = null; };
-    lookZone.addEventListener('touchend', endLook); lookZone.addEventListener('touchcancel', endLook);
-
-    btnLight.classList.toggle('active', lightOn);
-    btnLight.addEventListener('touchstart', (e) => { e.preventDefault(); toggleLight(); }, { passive: false });
-    btnUse.addEventListener('touchstart', (e) => { e.preventDefault(); performAction(); }, { passive: false });
-    btnSprint.addEventListener('touchstart', (e) => { e.preventDefault(); mobileSprint = true; btnSprint.classList.add('sprint-on'); }, { passive: false });
-    const stopSprint = (e) => { e.preventDefault(); mobileSprint = false; btnSprint.classList.remove('sprint-on'); };
-    btnSprint.addEventListener('touchend', stopSprint, { passive: false }); btnSprint.addEventListener('touchcancel', stopSprint, { passive: false });
-  }
-
-  function onResize() {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  }
-
-  function animate() {
-    requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
-    const t = clock.elapsedTime;
-
-    flickeringLights.forEach((l, i) => { l.intensity = Math.random() > 0.975 ? Math.random() * 2.0 : 2.9 + Math.sin(t * 5 + i) * 0.4; });
-    candleLights.forEach((l, i) => { l.intensity = 2.1 + Math.sin(t * 14 + i * 2) * 0.45; });
-    if (dustParticles) dustParticles.position.y = Math.sin(t * 0.35) * 0.14;
-
-    if (isPlaying) {
-      creakTimer -= dt;
-      if (creakTimer <= 0) { playTone(160 + Math.random() * 60, 95, 0.25, 'triangle', 0.035, true); creakTimer = 4 + Math.random() * 5; }
-
-      if (!isHidden) {
-        if (keys['ArrowLeft']) yaw += 1.9 * dt;
-        if (keys['ArrowRight']) yaw -= 1.9 * dt;
-      }
-      camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
-
-      let fwdInput = joyVec.y * -1, sideInput = joyVec.x;
-      if (keys['KeyW'] || keys['ArrowUp']) fwdInput += 1;
-      if (keys['KeyS'] || keys['ArrowDown']) fwdInput -= 1;
-      if (keys['KeyD']) sideInput += 1;
-      if (keys['KeyA']) sideInput -= 1;
-
-      const sprinting = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileSprint) && stamina > 5 && !isHidden;
-      const moveSpeed = (sprinting ? 5.6 : 3.4) * dt;
-      const moving = !isHidden && (Math.abs(fwdInput) > 0.08 || Math.abs(sideInput) > 0.08);
-
-      if (moving) {
-        const len = Math.max(1, Math.hypot(fwdInput, sideInput));
-        fwdInput /= len; sideInput /= len;
-        const dx = (-Math.sin(yaw) * fwdInput + Math.cos(yaw) * sideInput) * moveSpeed;
-        const dz = (-Math.cos(yaw) * fwdInput - Math.sin(yaw) * sideInput) * moveSpeed;
-        if (!collidesWall(camera.position.x + dx, camera.position.z)) camera.position.x += dx;
-        if (!collidesWall(camera.position.x, camera.position.z + dz)) camera.position.z += dz;
-
-        bobTimer += dt * (sprinting ? 14 : 9);
-        camera.position.y = 1.65 + Math.sin(bobTimer) * (sprinting ? 0.07 : 0.04);
-        stepCooldown -= dt;
-        if (stepCooldown <= 0) { playTone(sprinting ? 92 : 66, 28, 0.08, 'triangle', sprinting ? 0.11 : 0.055); stepCooldown = sprinting ? 0.3 : 0.48; }
-      } else if (!isHidden) {
-        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.65, dt * 6);
-      }
-
-      if (moving && sprinting) stamina = Math.max(0, stamina - 26 * dt); else stamina = Math.min(100, stamina + 16 * dt);
-      if (lightOn) {
-        battery = Math.max(0, battery - 1.1 * dt);
-        if (battery <= 0) { lightOn = false; flashlight.visible = false; document.getElementById('btnLight').classList.remove('active'); }
-        flashlight.intensity = (battery < 18 && Math.random() > 0.85) ? 3.5 : 14;
-      }
-
-      document.getElementById('batBar').style.width = `${battery}%`;
-      document.getElementById('stamBar').style.width = `${stamina}%`;
-      document.getElementById('batPct').textContent = `${Math.round(battery)}%`;
-      document.getElementById('stamPct').textContent = `${Math.round(stamina)}%`;
-
-      const promptEl = document.getElementById('prompt'), btnUse = document.getElementById('btnUse');
-      let promptTxt = '', nearAction = false;
-      if (isHidden) { promptTxt = isTouch ? 'Touchez ACTION pour sortir' : '[E] Sortir de l’armoire'; nearAction = true; }
-      else {
-        for (const it of items) {
-          if (!it.collected) {
-            it.mesh.rotation.y += dt * 1.6;
-            if (camera.position.distanceTo(it.mesh.position) < 2.8) { promptTxt = it.type === 'fuse' ? 'Prendre le fusible' : 'Prendre la pile'; nearAction = true; }
-          }
-        }
-        if (!nearAction) for (const lk of closets) if (Math.hypot(camera.position.x - lk.x, camera.position.z - lk.z) < 2.6) { promptTxt = 'Se cacher dans l’armoire'; nearAction = true; }
-        if (!nearAction && Math.hypot(camera.position.x - exitPos.x, camera.position.z - exitPos.z) < 2.8 && fusesCollected < fusesRequired) promptTxt = `Porte verrouillée (${fusesCollected}/${fusesRequired} fusibles)`;
-      }
-      promptEl.textContent = promptTxt; promptEl.style.display = promptTxt ? 'block' : 'none';
-      btnUse.classList.toggle('ready', nearAction);
-
-      const dir = new THREE.Vector3().subVectors(camera.position, monster.position); dir.y = 0;
-      const dist = dir.length();
-      const canSee = !isHidden && (dist < (lightOn ? 11.5 : 6.0) || (sprinting && dist < 13));
-      let targetVec = null;
-      if (canSee) targetVec = camera.position;
-      else if (monsterTarget) {
-        if (Math.hypot(monsterTarget.x - monster.position.x, monsterTarget.z - monster.position.z) < 1.2) monsterTarget = waypoints[Math.floor(Math.random() * waypoints.length)];
-        targetVec = monsterTarget;
-      }
-      if (targetVec) {
-        const mDir = new THREE.Vector3(targetVec.x - monster.position.x, 0, targetVec.z - monster.position.z);
-        if (mDir.length() > 0.1) {
-          mDir.normalize();
-          const mSpeed = LEVELS[currentLevel].monsterSpeed * (canSee ? 1.0 : 0.72);
-          const nx = monster.position.x + mDir.x * mSpeed * dt, nz = monster.position.z + mDir.z * mSpeed * dt;
-          if (!collidesWall(nx, monster.position.z, 0.45)) monster.position.x = nx;
-          if (!collidesWall(monster.position.x, nz, 0.45)) monster.position.z = nz;
-          monster.lookAt(targetVec.x, monster.position.y, targetVec.z);
-        }
-      }
-
-      monster.position.y = Math.abs(Math.sin(t * 6.5)) * 0.08;
-      const armL = monster.getObjectByName('armL'), armR = monster.getObjectByName('armR');
-      if (armL && armR) { armL.rotation.x = 0.25 + Math.sin(t * 6.5) * 0.28; armR.rotation.x = 0.25 - Math.sin(t * 6.5) * 0.28; }
-
-      const danger = isHidden ? Math.max(0, Math.min(0.6, 1 - dist / 9)) : Math.max(0, Math.min(1, 1 - (dist - 1.8) / 11));
-      document.getElementById('vignette').style.background = `radial-gradient(circle, transparent ${Math.max(25, 55 - danger * 28)}%, rgba(${Math.floor(danger * 130)},0,0,${0.65 + danger * 0.28}) 100%)`;
-      if (danger > 0.12) { heartbeatTimer -= dt; if (heartbeatTimer <= 0) { playTone(62, 26, 0.15, 'sine', 0.14 + danger * 0.26); heartbeatTimer = Math.max(0.28, 1.05 - danger * 0.75); } }
-
-      if (!isHidden && dist < 1.05) {
-        document.getElementById('flash').style.opacity = '0.9';
-        playTone(170, 42, 0.55, 'sawtooth', 0.35, true);
-        endGame("VOUS AVEZ ÉTÉ ATTRAPÉ", "L'hôte de la maison vous a rattrapé.");
-      }
-      if (Math.hypot(camera.position.x - exitPos.x, camera.position.z - exitPos.z) < 2.2 && fusesCollected >= fusesRequired) {
-        if (currentLevel + 1 < LEVELS.length) { playTone(300, 640, 0.4, 'sine', 0.16, true); loadLevel(currentLevel + 1); }
-        else endGame("SORTI VIVANT !", "Vous avez quitté la maison abandonnée.");
-      }
-    }
-    renderer.render(scene, camera);
-  }
-
-  function endGame(title, text) {
-    isPlaying = false;
-    if (document.pointerLockElement) document.exitPointerLock();
-    const ov = document.getElementById('overlay');
-    ov.style.display = 'flex';
-    ov.querySelector('h1').textContent = title;
-    ov.querySelector('p').textContent = text;
-    const btn = document.getElementById('startBtn');
-    btn.textContent = "Rejouer"; btn.onclick = () => location.reload();
-  }
-
-  document.getElementById('startBtn').addEventListener('click', () => {
-    initAudio(); document.getElementById('overlay').style.display = 'none'; isPlaying = true;
-    if (!isTouch && renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
-  });
-
-  initThree();
-</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
