@@ -2,232 +2,190 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>Corridor Zero — Complexe Souterrain</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Corridor Zero — Édition Ultime</title>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body, html {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #050507;
-      font-family: 'Segoe UI', 'Courier New', monospace;
-      color: #e4e4e7; user-select: none; -webkit-user-select: none;
+      overflow: hidden; background: #000;
+      font-family: 'Courier New', Courier, monospace; color: #ddd;
+      touch-action: none; user-select: none; -webkit-user-select: none;
     }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas { display: block; width: 100vw; height: 100vh; }
 
-    /* Grain cinéma subtil */
+    #overlay {
+      position: fixed; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: radial-gradient(circle, rgba(28,4,4,0.92) 0%, #050507 100%);
+      z-index: 30; text-align: center; padding: 24px;
+    }
+    h1 {
+      font-size: clamp(1.8rem, 6vw, 2.8rem);
+      letter-spacing: 6px; color: #d62828; margin: 0 0 12px 0;
+      text-transform: uppercase; text-shadow: 0 0 18px rgba(214,40,40,0.6);
+    }
+    p { max-width: 460px; font-size: clamp(0.82rem, 2.5vw, 0.95rem); line-height: 1.55; color: #ccc; margin: 6px 0; }
+    button.start-btn {
+      margin-top: 22px; padding: 14px 40px;
+      background: #9e1b1b; color: #fff; border: 1px solid #f44;
+      font-size: 1rem; letter-spacing: 3px; cursor: pointer;
+      text-transform: uppercase; border-radius: 4px;
+      box-shadow: 0 0 20px rgba(200,30,30,0.4);
+    }
+    button.start-btn:active { transform: scale(0.96); background: #c92222; }
+
     #grain {
-      position: fixed; inset: 0; pointer-events: none; z-index: 4;
-      opacity: 0.055;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      position: fixed; inset: 0; pointer-events: none; z-index: 5;
+      opacity: 0.05;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
-
-    /* Fentes du casier quand le joueur est caché */
+    #flash {
+      position: fixed; inset: 0; background: #900; opacity: 0;
+      pointer-events: none; z-index: 25; transition: opacity 0.15s;
+    }
     #locker-overlay {
-      position: fixed; inset: 0; pointer-events: none; z-index: 6;
-      display: none;
-      background:
-        repeating-linear-gradient(
-          to bottom,
-          rgba(0,0,0,0.94) 0px,
-          rgba(0,0,0,0.94) 32px,
-          rgba(0,0,0,0.08) 32px,
-          rgba(0,0,0,0.08) 60px
-        );
-      box-shadow: inset 0 0 120px 60px #000;
-    }
-
-    /* Overlay CCTV */
-    #cctv-overlay {
-      position: fixed; inset: 0; pointer-events: none; z-index: 7;
-      display: none;
-      border: 18px solid rgba(10, 15, 12, 0.85);
+      position: fixed; inset: 0; pointer-events: none; z-index: 6; display: none;
       background: repeating-linear-gradient(
         to bottom,
-        rgba(0, 255, 120, 0.03) 0px,
-        rgba(0, 255, 120, 0.03) 2px,
-        transparent 2px,
-        transparent 5px
+        rgba(0,0,0,0.92) 0px, rgba(0,0,0,0.92) 22px,
+        transparent 22px, transparent 36px
       );
-    }
-    #cctv-label {
-      position: absolute; top: 20px; left: 26px;
-      color: #4ade80; font-family: monospace; font-size: 1rem;
-      letter-spacing: 2px; text-shadow: 0 0 8px rgba(74, 222, 128, 0.6);
-    }
-    #cctv-rec {
-      position: absolute; top: 20px; right: 26px;
-      color: #ef4444; font-family: monospace; font-weight: bold;
-      animation: blink 1s infinite;
-    }
-    @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.2; } }
-
-    /* Flash jumpscare / dégâts */
-    #flash {
-      position: fixed; inset: 0; background: #990000; opacity: 0;
-      pointer-events: none; z-index: 15; transition: opacity 0.15s;
+      border-left: 14vw solid rgba(0,0,0,0.96);
+      border-right: 14vw solid rgba(0,0,0,0.96);
     }
 
-    /* Réticule */
+    #hud {
+      position: fixed; top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 8; display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; font-size: clamp(0.72rem, 2.2vw, 0.85rem);
+      text-shadow: 0 1px 4px #000;
+    }
+    .bars { display: flex; flex-direction: column; gap: 4px; width: clamp(110px, 28vw, 165px); }
+    .bar-label { font-size: 0.65rem; letter-spacing: 1px; display: flex; justify-content: space-between; }
+    .bar-wrap { background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.28); height: 7px; border-radius: 2px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.08s linear; }
+    #batBar { background: #f2c94c; }
+    #stamBar { background: #56ccf2; }
+
+    #hiddenBadge {
+      display: none; margin-top: 6px; padding: 3px 8px;
+      background: rgba(46, 125, 50, 0.85); color: #fff;
+      font-size: 0.7rem; letter-spacing: 2px; border-radius: 2px;
+      width: fit-content;
+    }
     #crosshair {
       position: fixed; top: 50%; left: 50%; width: 5px; height: 5px;
-      background: rgba(255,255,255,0.55); border-radius: 50%;
-      transform: translate(-50%, -50%); z-index: 8; pointer-events: none;
+      background: rgba(255,255,255,0.5); border-radius: 50%;
+      transform: translate(-50%, -50%); z-index: 7; pointer-events: none;
     }
-
-    /* HUD */
-    #hud {
-      position: fixed; top: 16px; left: 16px; right: 16px; z-index: 9;
-      display: flex; justify-content: space-between; align-items: flex-start;
-      pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.9);
-    }
-    .hud-panel {
-      background: rgba(10, 12, 16, 0.62);
-      border: 1px solid rgba(255,255,255,0.12);
-      backdrop-filter: blur(6px);
-      padding: 12px 16px; border-radius: 10px;
-    }
-    #levelTitle { font-size: 0.75rem; letter-spacing: 2px; color: #f87171; text-transform: uppercase; font-weight: 700; }
-    #objectiveText { font-size: 0.95rem; margin-top: 4px; color: #f4f4f5; font-weight: 600; }
-    #itemsText { font-size: 0.82rem; margin-top: 6px; color: #93c5fd; }
-    #controlsHint { font-size: 0.72rem; margin-top: 6px; color: #a1a1aa; }
-
-    .bars-panel { width: 190px; display: flex; flex-direction: column; gap: 8px; }
-    .bar-label { display: flex; justify-content: space-between; font-size: 0.72rem; letter-spacing: 1px; }
-    .bar-wrap { background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.18); height: 8px; border-radius: 99px; overflow: hidden; }
-    .bar-fill { height: 100%; width: 100%; transition: width 0.08s linear; border-radius: 99px; }
-    #batBar { background: linear-gradient(90deg, #eab308, #fef08a); }
-    #stamBar { background: linear-gradient(90deg, #0ea5e9, #7dd3fc); }
-
-    #statusBadge {
-      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
-      z-index: 9; padding: 6px 18px; border-radius: 99px;
-      background: rgba(20, 83, 45, 0.85); border: 1px solid #4ade80;
-      color: #dcfce7; font-size: 0.85rem; letter-spacing: 2px; font-weight: bold;
-      display: none; pointer-events: none;
-    }
-
     #prompt {
-      position: fixed; top: 56%; left: 50%; transform: translateX(-50%);
-      z-index: 9; font-size: 0.95rem; color: #fff;
-      background: rgba(10, 12, 16, 0.82); padding: 9px 18px;
-      border: 1px solid rgba(255,255,255,0.28); border-radius: 8px;
-      display: none; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+      position: fixed; top: 38%; left: 50%; transform: translateX(-50%);
+      z-index: 9; font-size: clamp(0.8rem, 2.6vw, 0.95rem); color: #fff;
+      background: rgba(0,0,0,0.8); padding: 7px 14px;
+      border: 1px solid rgba(255,255,255,0.35); border-radius: 4px;
+      display: none; pointer-events: none; text-align: center;
+      white-space: nowrap;
     }
 
-    #toast {
-      position: fixed; top: 96px; left: 50%; transform: translateX(-50%);
-      z-index: 12; background: rgba(15, 23, 42, 0.9);
-      border: 1px solid #38bdf8; color: #e0f2fe;
-      padding: 10px 20px; border-radius: 8px; font-size: 0.9rem;
-      opacity: 0; transition: opacity 0.3s; pointer-events: none;
-    }
-
-    /* Menu Principal / Fin */
-    #overlay {
-      position: fixed; inset: 0; z-index: 20;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: radial-gradient(circle at center, rgba(28, 8, 10, 0.88) 0%, rgba(4, 4, 6, 0.97) 100%);
-      text-align: center; padding: 24px;
-    }
-    #overlay h1 {
-      font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: 8px;
-      color: #dc2626; margin: 0 0 12px 0; text-transform: uppercase;
-      text-shadow: 0 0 24px rgba(220, 38, 38, 0.55);
-    }
-    #overlay p {
-      max-width: 520px; font-size: 0.95rem; line-height: 1.65; color: #d4d4d8; margin: 0 0 24px 0;
-    }
-    .btn-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-    button {
-      padding: 13px 32px; border-radius: 8px; cursor: pointer;
-      font-size: 0.95rem; letter-spacing: 2px; text-transform: uppercase; font-weight: 700;
-      transition: transform 0.15s, box-shadow 0.2s, background 0.2s;
-    }
-    #startBtn {
-      background: linear-gradient(135deg, #991b1b, #dc2626);
-      color: #fff; border: 1px solid #f87171;
-      box-shadow: 0 6px 20px rgba(220, 38, 38, 0.35);
-    }
-    #startBtn:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(220, 38, 38, 0.55); }
-    #continueBtn {
-      background: rgba(30, 41, 59, 0.85); color: #e2e8f0; border: 1px solid #64748b;
+    /* CONTRÔLES MOBILES */
+    #mobile-ui {
+      position: fixed; inset: 0; z-index: 12; pointer-events: none;
       display: none;
     }
-    #continueBtn:hover { background: rgba(51, 65, 85, 0.95); transform: translateY(-2px); }
+    body.is-touch #mobile-ui { display: block; }
+    body.is-touch #pc-hint { display: none; }
 
-    /* Contrôles Tactiles Mobile */
-    #mobile-controls {
-      position: fixed; bottom: 18px; left: 0; right: 0;
-      display: none; justify-content: space-between; align-items: flex-end;
-      padding: 0 16px; z-index: 11; pointer-events: none;
+    #look-zone {
+      position: fixed; top: 0; right: 0; width: 55%; height: 100%;
+      pointer-events: auto; z-index: 11;
     }
-    .touch-group { display: flex; gap: 8px; pointer-events: auto; }
-    .btn-touch {
-      width: 54px; height: 54px; border-radius: 50%;
-      background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.3);
-      color: #fff; font-size: 1.05rem; font-weight: bold;
+    #joy-base {
+      position: fixed;
+      left: max(22px, env(safe-area-inset-left));
+      bottom: max(26px, env(safe-area-inset-bottom));
+      width: 116px; height: 116px; border-radius: 50%;
+      background: rgba(255,255,255,0.08);
+      border: 2px solid rgba(255,255,255,0.22);
+      pointer-events: auto; touch-action: none;
       display: flex; align-items: center; justify-content: center;
+    }
+    #joy-stick {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(255,255,255,0.32);
+      border: 1px solid rgba(255,255,255,0.55);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    #action-pad {
+      position: fixed;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(24px, env(safe-area-inset-bottom));
+      display: grid; grid-template-columns: 62px 62px; gap: 12px;
+      pointer-events: none; z-index: 13;
+    }
+    .m-btn {
+      width: 62px; height: 62px; border-radius: 50%;
+      background: rgba(15,15,20,0.55);
+      border: 1.5px solid rgba(255,255,255,0.32);
+      color: #fff; font-size: 0.65rem; font-weight: bold;
+      letter-spacing: 0.5px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: auto; touch-action: none;
       backdrop-filter: blur(4px);
     }
-    .btn-touch:active { background: rgba(220, 38, 38, 0.7); }
-    @media (hover: none) and (pointer: coarse) {
-      #mobile-controls { display: flex; }
-      #controlsHint { display: none; }
-    }
+    .m-btn span.ico { font-size: 1.25rem; line-height: 1.1; }
+    .m-btn.active { background: rgba(242, 201, 76, 0.45); border-color: #f2c94c; }
+    .m-btn.sprint-on { background: rgba(86, 204, 242, 0.45); border-color: #56ccf2; }
+    #btnUse { opacity: 0.4; transition: opacity 0.15s, background 0.15s; }
+    #btnUse.ready { opacity: 1; background: rgba(46, 204, 113, 0.55); border-color: #2ecc71; }
   </style>
 </head>
 <body>
 
 <div id="grain"></div>
-<div id="locker-overlay"></div>
-<div id="cctv-overlay">
-  <div id="cctv-label">CAM-01 // SECTEUR ACTIF</div>
-  <div id="cctv-rec">● REC</div>
-</div>
 <div id="flash"></div>
+<div id="locker-overlay"></div>
 <div id="crosshair"></div>
-<div id="statusBadge">CACHÉ — LAMPE ÉTEINTE</div>
 <div id="prompt"></div>
-<div id="toast"></div>
 
 <div id="hud">
-  <div class="hud-panel">
-    <div id="levelTitle">NIVEAU 1 — SOUS-SOL TECHNIQUE</div>
-    <div id="objectiveText">Trouvez les fusibles et la carte d'accès</div>
-    <div id="itemsText">Fusibles : 0/2 | Carte : Non</div>
-    <div id="controlsHint">ZQSD : Bouger | Shift : Courir | F : Lampe | E : Interagir/Cacher | C : Caméra CCTV</div>
+  <div>
+    <div id="lvlLabel" style="color:#ff5e5e;font-weight:bold;letter-spacing:1px;">NIVEAU 1</div>
+    <div id="objLabel" style="margin-top:2px;">Fusibles : <span id="fuseCount" style="color:#56ccf2;font-weight:bold;">0 / 2</span></div>
+    <div id="hiddenBadge">CACHÉ</div>
+    <div id="pc-hint" style="color:#999;font-size:0.7rem;margin-top:4px;">ZQSD : Bouger | Shift : Courir | F : Lampe | E : Action</div>
   </div>
-  <div class="hud-panel bars-panel">
-    <div class="bar-label"><span style="color:#fde047;">BATTERIE</span><span id="batPct">100%</span></div>
+  <div class="bars">
+    <div class="bar-label" style="color:#f2c94c;"><span>BATTERIE</span><span id="batPct">100%</span></div>
     <div class="bar-wrap"><div class="bar-fill" id="batBar"></div></div>
-    <div class="bar-label"><span style="color:#7dd3fc;">ENDURANCE</span><span id="stamPct">100%</span></div>
+    <div class="bar-label" style="color:#56ccf2;"><span>ENDURANCE</span><span id="stamPct">100%</span></div>
     <div class="bar-wrap"><div class="bar-fill" id="stamBar"></div></div>
+  </div>
+</div>
+
+<div id="mobile-ui">
+  <div id="look-zone"></div>
+  <div id="joy-base"><div id="joy-stick"></div></div>
+  <div id="action-pad">
+    <div class="m-btn" id="btnLight"><span class="ico">🔦</span>LAMPE</div>
+    <div class="m-btn" id="btnUse"><span class="ico">✋</span>ACTION</div>
+    <div class="m-btn" id="btnSprint" style="grid-column: span 2; width: 136px; height: 50px; border-radius: 26px; flex-direction: row; gap: 8px;">
+      <span class="ico">🏃</span><span>COURIR</span>
+    </div>
   </div>
 </div>
 
 <div id="overlay">
   <h1>Corridor Zero</h1>
-  <p id="overlayDesc">
-    Explorez le complexe souterrain, récupérez les <strong>fusibles bleus</strong> et cachez-vous dans les <strong>casiers verts [E]</strong> lorsque l'entité approche. Éteignez votre lampe <strong>[F]</strong> pour rester invisible. Utilisez <strong>[C]</strong> pour consulter les caméras de sécurité.
-  </p>
-  <div class="btn-row">
-    <button id="startBtn">Nouvelle Partie</button>
-    <button id="continueBtn">Continuer (Niveau 2)</button>
-  </div>
-</div>
-
-<div id="mobile-controls">
-  <div class="touch-group">
-    <div class="btn-touch" id="mLeft">↺</div>
-    <div class="btn-touch" id="mRight">↻</div>
-  </div>
-  <div class="touch-group">
-    <div class="btn-touch" id="mCCTV">C</div>
-    <div class="btn-touch" id="mUse">E</div>
-    <div class="btn-touch" id="mLight">F</div>
-    <div class="btn-touch" id="mFwd">▲</div>
-    <div class="btn-touch" id="mBack">▼</div>
-  </div>
+  <p>Trouvez les <strong>fusibles bleus</strong> pour ouvrir la porte de sortie. Cachez-vous dans les <strong>casiers verts</strong> (<strong>ACTION / E</strong>) et éteignez votre lampe quand l'entité approche.</p>
+  <p style="font-size:0.78rem;color:#999;">Casque recommandé • Optimisé mobile & PC</p>
+  <button class="start-btn" id="startBtn">Entrer</button>
 </div>
 
 <script type="importmap">
@@ -241,155 +199,48 @@
 
 <script type="module">
   import * as THREE from 'three';
-  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-  import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
-  // =========================================================
-  // CONFIGURATION DES 2 NIVEAUX (Grilles 2D -> Décors 3D)
-  // # = Mur, . = Sol, S = Départ, E = Sortie, L = Casier
-  // F = Fusible, K = Carte d'accès, B = Pile, M = Monstre
-  // C = Caisse/Baril, T = Console ordinateur
-  // =========================================================
-  const CELL = 4.0;
-  const WALL_H = 3.8;
+  // Détection mobile / tactile
+  const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+  if (isTouch) document.body.classList.add('is-touch');
 
-  const LEVELS = [
-    {
-      name: "NIVEAU 1 — SOUS-SOL TECHNIQUE",
-      objective: "Trouvez 2 fusibles bleus et la carte d'accès jaune",
-      needFuses: 2,
-      needKey: true,
-      monsterSpeedPatrol: 1.85,
-      monsterSpeedChase: 3.55,
-      grid: [
-        "###########",
-        "#S..C.#.F.#",
-        "###.#.#.#.#",
-        "#L..#...#.#",
-        "#.#.###.#.#",
-        "#.#T..B.#L#",
-        "#.#.###.###",
-        "#K..#..M..#",
-        "###.#.###.#",
-        "#F..#..C.E#",
-        "###########"
-      ]
-    },
-    {
-      name: "NIVEAU 2 — AILE MÉDICALE & SERVEURS",
-      objective: "Trouvez les 3 fusibles pour ouvrir la sortie finale",
-      needFuses: 3,
-      needKey: false,
-      monsterSpeedPatrol: 2.25,
-      monsterSpeedChase: 4.05,
-      grid: [
-        "#############",
-        "#S..#..F..#L#",
-        "#.#.#.###.#.#",
-        "#.#C..#T..#.#",
-        "#.###.#.###.#",
-        "#L..B.#...#F#",
-        "###.###.#.#.#",
-        "#...#..M#.#.#",
-        "#.#.#.###.#.#",
-        "#F#...C..B#.#",
-        "#.#####.###.#",
-        "#L....T....E#",
-        "#############"
-      ]
-    }
-  ];
-
-  // =========================================================
-  // ÉTAT GLOBAL
-  // =========================================================
-  let scene, camera, cctvCamera, renderer, composer, horrorPass, flashlight;
-  let levelGroup = null;
-  let currentLevelIdx = 0;
-  let isPlaying = false;
-  let isHidden = false;
-  let currentLocker = null;
-  let savedPlayerPos = new THREE.Vector3();
-  let cctvMode = false;
-  let cctvPoints = [];
-  let cctvIdx = 0;
-
+  // État du jeu
+  let scene, camera, renderer, flashlight, monster, doorMesh, doorLight;
   let keys = {};
   let yaw = 0, pitch = 0;
+  let isPlaying = false;
+  let isHidden = false;
+  let savedPosBeforeHide = new THREE.Vector3();
+  let savedYawBeforeHide = 0;
   let lightOn = true;
   let battery = 100;
   let stamina = 100;
+  let currentLevel = 1;
   let fusesCollected = 0;
-  let hasKey = false;
-
+  let fusesRequired = 2;
+  let worldGroup = null;
   let colliders = [];
   let items = [];
   let lockers = [];
   let flickeringLights = [];
-  let exitDoor = null;
-  let exitLight = null;
-  let dustParticles = null;
-
-  // Monstre & IA
-  let monster = null;
-  let monsterParts = {};
-  let patrolPoints = [];
-  let patrolIdx = 0;
-  let monsterState = 'patrol';
-  let lastKnownPlayerPos = new THREE.Vector3();
-  let investigateTimer = 0;
-
+  let dustParticles;
   let clock = new THREE.Clock();
-  let bobTimer = 0, stepCooldown = 0, heartbeatTimer = 0, dripTimer = 4;
+  let bobTimer = 0, stepCooldown = 0, heartbeatTimer = 0, dripTimer = 2.5;
 
-  // Audio Web API (organique & réverbéré)
-  let audioCtx = null;
-  let reverbNode = null;
+  // Contrôles mobiles
+  let joyVec = { x: 0, y: 0 };
+  let mobileSprint = false;
+  let joyTouchId = null;
+  let lookTouchId = null;
+  let lastLookX = 0, lastLookY = 0;
+  let nearAction = null;
 
-  // =========================================================
-  // SHADER POST-PROCESSING LÉGER (60 FPS)
-  // =========================================================
-  const HorrorShader = {
-    uniforms: {
-      tDiffuse: { value: null },
-      danger: { value: 0.0 },
-      vignette: { value: 1.05 }
-    },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform sampler2D tDiffuse;
-      uniform float danger;
-      uniform float vignette;
-      varying vec2 vUv;
-      void main() {
-        vec2 uv = vUv;
-        float dist = distance(uv, vec2(0.5));
-        float shift = danger * 0.008 * dist;
-        float r = texture2D(tDiffuse, uv + vec2(shift, 0.0)).r;
-        float g = texture2D(tDiffuse, uv).g;
-        float b = texture2D(tDiffuse, uv - vec2(shift, 0.0)).b;
-        vec3 col = vec3(r, g, b);
-        float vig = smoothstep(1.05, 0.25, dist * vignette);
-        col = mix(vec3(danger * 0.28, 0.0, 0.0), col, vig);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `
-  };
+  // Audio organique Web Audio API
+  let audioCtx, masterGain, reverbNode;
 
-  // =========================================================
-  // AUDIO ORGANIQUE & RÉVERBÉRATION ALGORITHMIQUE
-  // =========================================================
-  function createReverbImpulse(ctx, duration = 2.4, decay = 2.8) {
-    const rate = ctx.sampleRate;
-    const length = rate * duration;
-    const impulse = ctx.createBuffer(2, length, rate);
+  function createReverbImpulse(ctx, duration = 2.4, decay = 2.5) {
+    const length = ctx.sampleRate * duration;
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const data = impulse.getChannelData(ch);
       for (let i = 0; i < length; i++) {
@@ -406,49 +257,30 @@
     }
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.75;
+    masterGain.connect(audioCtx.destination);
 
     reverbNode = audioCtx.createConvolver();
-    reverbNode.buffer = createReverbImpulse(audioCtx, 2.6, 3.0);
-    const reverbGain = audioCtx.createGain();
-    reverbGain.gain.value = 0.35;
-    reverbNode.connect(reverbGain);
-    reverbGain.connect(audioCtx.destination);
+    reverbNode.buffer = createReverbImpulse(audioCtx, 2.2, 2.4);
+    const revGain = audioCtx.createGain();
+    revGain.gain.value = 0.35;
+    reverbNode.connect(revGain);
+    revGain.connect(masterGain);
 
-    // Drone industriel profond + nappe éthérée sombre
-    const freqs = [36.7, 55.0, 73.4, 110.5];
-    freqs.forEach((f, idx) => {
-      const osc = audioCtx.createOscillator();
-      const filter = audioCtx.createBiquadFilter();
-      const gain = audioCtx.createGain();
-      osc.type = idx < 2 ? 'sawtooth' : 'sine';
-      osc.frequency.value = f;
-      filter.type = 'lowpass';
-      filter.frequency.value = idx < 2 ? 95 : 260;
-      gain.gain.value = idx < 2 ? 0.035 : 0.018;
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-      gain.connect(reverbNode);
-      osc.start();
-    });
-
-    // Vent métallique filtré
-    const noiseBuf = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
-    const out = noiseBuf.getChannelData(0);
-    for (let i = 0; i < out.length; i++) out[i] = Math.random() * 2 - 1;
-    const noise = audioCtx.createBufferSource();
-    noise.buffer = noiseBuf;
-    noise.loop = true;
-    const bp = audioCtx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 320;
-    bp.Q.value = 6;
-    const nGain = audioCtx.createGain();
-    nGain.gain.value = 0.018;
-    noise.connect(bp);
-    bp.connect(nGain);
-    nGain.connect(reverbNode);
-    noise.start();
+    // Drone industriel sombre
+    const o1 = audioCtx.createOscillator();
+    const o2 = audioCtx.createOscillator();
+    const filt = audioCtx.createBiquadFilter();
+    const dGain = audioCtx.createGain();
+    o1.type = 'sawtooth'; o1.frequency.value = 39;
+    o2.type = 'triangle'; o2.frequency.value = 41.2;
+    filt.type = 'lowpass'; filt.frequency.value = 115;
+    dGain.gain.value = 0.085;
+    o1.connect(filt); o2.connect(filt); filt.connect(dGain);
+    dGain.connect(masterGain);
+    dGain.connect(reverbNode);
+    o1.start(); o2.start();
   }
 
   function playTone(fStart, fEnd, dur, type = 'sine', vol = 0.1, useReverb = false) {
@@ -460,779 +292,665 @@
     osc.frequency.setValueAtTime(fStart, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(1, fEnd), now + dur);
     gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    if (useReverb && reverbNode) gain.connect(reverbNode);
-    osc.start(now);
-    osc.stop(now + dur + 0.03);
+    gain.connect(masterGain);
+    if (useReverb) gain.connect(reverbNode);
+    osc.start(now); osc.stop(now + dur + 0.02);
+  }
+
+  function playDrip() {
+    playTone(1200 + Math.random() * 400, 380, 0.09, 'sine', 0.04, true);
   }
 
   function playFootstep(sprinting) {
-    playTone(sprinting ? 105 : 78, 30, 0.075, 'triangle', sprinting ? 0.11 : 0.055, true);
-  }
-
-  function playWaterDrip() {
-    playTone(1350, 520, 0.09, 'sine', 0.04, true);
+    playTone(sprinting ? 96 : 68, 28, 0.08, 'triangle', sprinting ? 0.11 : 0.055, false);
   }
 
   function playHeartbeat(intensity) {
-    playTone(62, 26, 0.16, 'sine', 0.12 + intensity * 0.25, false);
+    playTone(62, 26, 0.15, 'sine', 0.14 + intensity * 0.28, false);
   }
 
-  // =========================================================
-  // TEXTURES PBR PROCÉDURALES
-  // =========================================================
-  function createPBRTextures(baseHex, wetness = false, repeatX = 2, repeatY = 2) {
+  // Textures procédurales PBR légères pour 60 FPS mobile
+  function createConcreteTex(baseHex, wetness = false) {
     const size = 256;
-    const cM = document.createElement('canvas');
-    const cB = document.createElement('canvas');
-    const cR = document.createElement('canvas');
-    cM.width = cB.width = cR.width = size;
-    cM.height = cB.height = cR.height = size;
-    const ctxM = cM.getContext('2d');
-    const ctxB = cB.getContext('2d');
-    const ctxR = cR.getContext('2d');
-
+    const cMap = document.createElement('canvas');
+    const cBump = document.createElement('canvas');
+    cMap.width = cBump.width = size;
+    cMap.height = cBump.height = size;
+    const ctxM = cMap.getContext('2d');
+    const ctxB = cBump.getContext('2d');
     ctxM.fillStyle = baseHex; ctxM.fillRect(0, 0, size, size);
     ctxB.fillStyle = '#808080'; ctxB.fillRect(0, 0, size, size);
-    ctxR.fillStyle = wetness ? '#9a9a9a' : '#d6d6d6'; ctxR.fillRect(0, 0, size, size);
 
     for (let i = 0; i < 4500; i++) {
       const x = Math.random() * size;
       const y = Math.random() * size;
       const w = Math.random() * 4 + 1;
-      const h = Math.random() * 4 + 1;
       const v = Math.floor(Math.random() * 255);
-      ctxM.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.18)' : 'rgba(130,125,120,0.12)';
-      ctxM.fillRect(x, y, w, h);
-      ctxB.fillStyle = `rgba(${v},${v},${v},0.22)`;
-      ctxB.fillRect(x, y, w, h);
+      ctxM.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.22)' : 'rgba(105,100,95,0.12)';
+      ctxM.fillRect(x, y, w, w);
+      ctxB.fillStyle = `rgba(${v},${v},${v},0.25)`;
+      ctxB.fillRect(x, y, w, w);
     }
-
     if (wetness) {
-      for (let i = 0; i < 7; i++) {
-        const x = Math.random() * size;
-        const y = Math.random() * size;
-        const r = 18 + Math.random() * 44;
-        const g = ctxR.createRadialGradient(x, y, 4, x, y, r);
-        g.addColorStop(0, '#121212');
-        g.addColorStop(1, 'rgba(160,160,160,0)');
-        ctxR.fillStyle = g;
-        ctxR.beginPath(); ctxR.arc(x, y, r, 0, Math.PI * 2); ctxR.fill();
+      for (let i = 0; i < 6; i++) {
+        const g = ctxM.createRadialGradient(
+          Math.random() * size, Math.random() * size, 4,
+          Math.random() * size, Math.random() * size, 45
+        );
+        g.addColorStop(0, 'rgba(0,0,0,0.35)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctxM.fillStyle = g;
+        ctxM.fillRect(0, 0, size, size);
       }
     }
-
     const wrap = (c) => {
       const t = new THREE.CanvasTexture(c);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(repeatX, repeatY);
+      t.repeat.set(3, 8);
       return t;
     };
-    return { map: wrap(cM), bumpMap: wrap(cB), roughnessMap: wrap(cR) };
+    return { map: wrap(cMap), bumpMap: wrap(cBump) };
   }
 
-  // =========================================================
-  // MODÉLISATION DU MONSTRE ARTICULÉ
-  // =========================================================
-  function createMonster() {
-    const group = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0x1a1718, roughness: 0.72, metalness: 0.15 });
-    const boneMat = new THREE.MeshStandardMaterial({ color: 0x3b3330, roughness: 0.85 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
-
-    // Torse voûté
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.19, 1.15, 8), skinMat);
-    torso.position.y = 1.48;
-    torso.rotation.x = 0.22;
-    torso.castShadow = true;
-    group.add(torso);
-
-    // Côtes saillantes
-    for (let i = 0; i < 4; i++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.24 - i * 0.015, 0.025, 6, 12, Math.PI), boneMat);
-      rib.position.set(0, 1.72 - i * 0.14, 0.08);
-      rib.rotation.x = Math.PI / 2 + 0.2;
-      group.add(rib);
-    }
-
-    // Tête penchée
-    const head = new THREE.Group();
-    head.position.set(0, 2.22, 0.18);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 10), skinMat);
-    skull.scale.set(0.88, 1.15, 1.0);
-    skull.castShadow = true;
-    head.add(skull);
-
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
-    eyeL.position.set(-0.08, 0.04, 0.19);
-    const eyeR = eyeL.clone();
-    eyeR.position.x = 0.08;
-    head.add(eyeL, eyeR);
-
-    const eyeGlow = new THREE.PointLight(0xff1a1a, 2.4, 5.5);
-    eyeGlow.position.set(0, 0, 0.35);
-    head.add(eyeGlow);
-    group.add(head);
-
-    // Longs bras articulés avec griffes
-    const makeArm = (side) => {
-      const arm = new THREE.Group();
-      arm.position.set(side * 0.34, 1.92, 0.08);
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.05, 0.85, 6), skinMat);
-      upper.position.y = -0.4;
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.035, 0.85, 6), skinMat);
-      lower.position.set(0, -1.12, 0.15);
-      lower.rotation.x = -0.35;
-      arm.add(upper, lower);
-      for (let c = -1; c <= 1; c++) {
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.22, 5), boneMat);
-        claw.position.set(c * 0.035, -1.55, 0.3);
-        claw.rotation.x = 2.6;
-        arm.add(claw);
-      }
-      return arm;
-    };
-    const armL = makeArm(-1);
-    const armR = makeArm(1);
-    group.add(armL, armR);
-
-    // Jambes
-    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.055, 1.0, 6), skinMat);
-    legL.position.set(-0.15, 0.5, 0);
-    const legR = legL.clone();
-    legR.position.x = 0.15;
-    group.add(legL, legR);
-
-    monsterParts = { head, armL, armR, legL, legR };
-    return group;
-  }
-
-  // =========================================================
-  // INITIALISATION THREE.JS
-  // =========================================================
   function initThree() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x090b10);
-    scene.fog = new THREE.FogExp2(0x090b10, 0.075);
+    scene.fog = new THREE.FogExp2(0x090b10, 0.095);
 
-    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 60);
-    cctvCamera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 60);
-
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 75);
+    renderer = new THREE.WebGLRenderer({ antialias: !isTouch, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouch ? 1.5 : 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.45;
+    renderer.toneMappingExposure = 1.35;
     document.body.appendChild(renderer.domElement);
 
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    horrorPass = new ShaderPass(HorrorShader);
-    composer.addPass(horrorPass);
+    // Luminosité ambiante équilibrée (plus lisible sur mobile)
+    scene.add(new THREE.AmbientLight(0x2d3548, 0.95));
+    const hemi = new THREE.HemisphereLight(0x3a455a, 0x1a1512, 0.55);
+    scene.add(hemi);
 
-    // Éclairage ambiant rehaussé pour bien voir les décors
-    scene.add(new THREE.HemisphereLight(0x3a4a66, 0x161412, 0.75));
-
-    // Lampe torche puissante attachée à la caméra
-    flashlight = new THREE.SpotLight(0xfff5e4, 15, 30, Math.PI / 4.4, 0.55, 1.0);
-    flashlight.castShadow = true;
-    flashlight.shadow.mapSize.width = 1024;
-    flashlight.shadow.mapSize.height = 1024;
+    // Lampe torche attachée à la caméra
+    flashlight = new THREE.SpotLight(0xfff2d6, 13, 30, Math.PI / 4.6, 0.65, 1.0);
     camera.add(flashlight);
-    flashlight.position.set(0.22, -0.15, 0);
-    flashlight.target.position.set(0, -0.05, -6);
+    flashlight.position.set(0.2, -0.14, 0);
+    flashlight.target.position.set(0, -0.06, -6);
     camera.add(flashlight.target);
     scene.add(camera);
+
+    // Poussière en suspension
+    const dustCount = isTouch ? 110 : 220;
+    const dustGeo = new THREE.BufferGeometry();
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 14;
+      dustPos[i * 3 + 1] = Math.random() * 3.6;
+      dustPos[i * 3 + 2] = -Math.random() * 64 + 4;
+    }
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    dustParticles = new THREE.Points(
+      dustGeo,
+      new THREE.PointsMaterial({ color: 0xffe8c2, size: 0.04, transparent: true, opacity: 0.42 })
+    );
+    scene.add(dustParticles);
+
+    buildMonster();
+    loadLevel(1);
 
     window.addEventListener('resize', onResize);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', (e) => { keys[e.code] = false; });
     document.addEventListener('mousemove', onMouseMove);
-
     setupMobileControls();
-    checkSavedProgress();
-    buildLevel(0);
     animate();
   }
 
-  function checkSavedProgress() {
-    try {
-      const saved = parseInt(localStorage.getItem('corridor_zero_level') || '0', 10);
-      if (saved === 1) {
-        const btn = document.getElementById('continueBtn');
-        btn.style.display = 'inline-block';
-        btn.onclick = () => startGame(1);
-      }
-    } catch (e) {}
+  function buildMonster() {
+    monster = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0x262121, roughness: 0.8 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0x5c534e, roughness: 0.7 });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.2, 1.35, 8), skinMat);
+    torso.position.y = 1.4;
+    const ribs = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.28, 0.5, 8), boneMat);
+    ribs.position.set(0, 1.55, 0.06);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), skinMat);
+    head.position.set(0, 2.25, 0.14);
+    head.scale.set(0.9, 1.15, 1);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2b2b });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+    eyeL.position.set(-0.08, 2.28, 0.35);
+    const eyeR = eyeL.clone(); eyeR.position.x = 0.08;
+
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.045, 1.55, 6), skinMat);
+    armL.position.set(-0.42, 1.2, 0.18); armL.rotation.x = 0.3; armL.rotation.z = 0.15;
+    armL.name = 'armL';
+    const armR = armL.clone(); armR.position.x = 0.42; armR.rotation.z = -0.15;
+    armR.name = 'armR';
+
+    const mGlow = new THREE.PointLight(0xff2222, 1.4, 5);
+    mGlow.position.set(0, 2.2, 0.5);
+
+    monster.add(torso, ribs, head, eyeL, eyeR, armL, armR, mGlow);
+    scene.add(monster);
   }
 
-  // =========================================================
-  // CONSTRUCTION D'UN NIVEAU 3D
-  // =========================================================
-  function buildLevel(idx) {
-    currentLevelIdx = idx;
-    const cfg = LEVELS[idx];
+  function loadLevel(lvl) {
+    currentLevel = lvl;
+    fusesCollected = 0;
+    fusesRequired = lvl === 1 ? 2 : 3;
+    isHidden = false;
+    document.getElementById('locker-overlay').style.display = 'none';
+    document.getElementById('hiddenBadge').style.display = 'none';
+    document.getElementById('lvlLabel').textContent = `NIVEAU ${lvl}`;
+    document.getElementById('fuseCount').textContent = `0 / ${fusesRequired}`;
 
-    if (levelGroup) scene.remove(levelGroup);
-    levelGroup = new THREE.Group();
-    scene.add(levelGroup);
-
+    if (worldGroup) scene.remove(worldGroup);
+    worldGroup = new THREE.Group();
     colliders = [];
     items = [];
     lockers = [];
     flickeringLights = [];
-    patrolPoints = [];
-    cctvPoints = [];
-    fusesCollected = 0;
-    hasKey = false;
-    isHidden = false;
-    currentLocker = null;
-    cctvMode = false;
-    battery = 100;
-    stamina = 100;
-    monsterState = 'patrol';
-    document.getElementById('locker-overlay').style.display = 'none';
-    document.getElementById('cctv-overlay').style.display = 'none';
-    document.getElementById('statusBadge').style.display = 'none';
 
-    const wallPBR = createPBRTextures('#3e3b38', false, 1, 1);
-    const floorPBR = createPBRTextures('#23252a', true, 1, 1);
-    const wallMat = new THREE.MeshStandardMaterial({ ...wallPBR, bumpScale: 0.06, roughness: 0.85, metalness: 0.1 });
-    const floorMat = new THREE.MeshStandardMaterial({ ...floorPBR, bumpScale: 0.04, roughness: 0.55, metalness: 0.3 });
-    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x222428, roughness: 0.9 });
-    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x525860, roughness: 0.4, metalness: 0.8 });
-    const crateMat = new THREE.MeshStandardMaterial({ color: 0x4d3826, roughness: 0.88 });
-    const lockerMat = new THREE.MeshStandardMaterial({ color: 0x1e4d34, roughness: 0.5, metalness: 0.45 });
+    const wallTex = createConcreteTex(lvl === 1 ? '#363330' : '#2f353b', false);
+    const floorTex = createConcreteTex(lvl === 1 ? '#202024' : '#1b2026', true);
+    const wallMat = new THREE.MeshStandardMaterial({ ...wallTex, bumpScale: 0.06, roughness: 0.85 });
+    const floorMat = new THREE.MeshStandardMaterial({ ...floorTex, bumpScale: 0.04, roughness: 0.55, metalness: 0.25 });
+    const lockerMat = new THREE.MeshStandardMaterial({ color: 0x264d36, roughness: 0.6, metalness: 0.4 });
+    const crateMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x4d5259, roughness: 0.45, metalness: 0.75 });
 
-    const rows = cfg.grid.length;
-    const cols = cfg.grid[0].length;
-    const wallGeo = new THREE.BoxGeometry(CELL, WALL_H, CELL);
-    const tileGeo = new THREE.PlaneGeometry(CELL, CELL);
+    const length = lvl === 1 ? 62 : 76;
+    const width = 10;
 
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const ch = cfg.grid[r][c];
-        const x = c * CELL;
-        const z = r * CELL;
+    // Sol, plafond, murs
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, length), floorMat);
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -length / 2 + 4);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(width, length), wallMat);
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 3.8, -length / 2 + 4);
+    const leftW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.8, length), wallMat);
+    leftW.position.set(-width / 2, 1.9, -length / 2 + 4);
+    const rightW = leftW.clone(); rightW.position.x = width / 2;
+    const backW = new THREE.Mesh(new THREE.BoxGeometry(width, 3.8, 0.5), wallMat);
+    backW.position.set(0, 1.9, 4);
+    worldGroup.add(floor, ceil, leftW, rightW, backW);
 
-        if (ch === '#') {
-          const wall = new THREE.Mesh(wallGeo, wallMat);
-          wall.position.set(x, WALL_H / 2, z);
-          wall.receiveShadow = true;
-          wall.castShadow = true;
-          levelGroup.add(wall);
-          colliders.push({ x, z, half: CELL / 2 });
-        } else {
-          // Sol & Plafond
-          const floor = new THREE.Mesh(tileGeo, floorMat);
-          floor.rotation.x = -Math.PI / 2;
-          floor.position.set(x, 0, z);
-          floor.receiveShadow = true;
-          levelGroup.add(floor);
+    // Tuyaux au plafond
+    [-3.2, 3.2].forEach(x => {
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, length, 8), pipeMat);
+      pipe.rotation.x = Math.PI / 2;
+      pipe.position.set(x, 3.45, -length / 2 + 4);
+      worldGroup.add(pipe);
+    });
 
-          const ceil = new THREE.Mesh(tileGeo, ceilMat);
-          ceil.rotation.x = Math.PI / 2;
-          ceil.position.set(x, WALL_H, z);
-          levelGroup.add(ceil);
+    // Piliers, caisses et néons
+    for (let z = -4; z >= -(length - 10); z -= 10) {
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.8, 0.85), wallMat);
+      pL.position.set(-4.35, 1.9, z);
+      const pR = pL.clone(); pR.position.x = 4.35;
+      worldGroup.add(pL, pR);
 
-          // Tuyau au plafond
-          if ((r + c) % 2 === 0) {
-            const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, CELL, 6), pipeMat);
-            pipe.rotation.z = Math.PI / 2;
-            pipe.position.set(x, WALL_H - 0.25, z);
-            levelGroup.add(pipe);
-          }
+      if (Math.abs(z) % 20 === 0 || z === -4) {
+        const l = new THREE.PointLight(lvl === 1 ? 0xffaa66 : 0x66ccff, 3.8, 15);
+        l.position.set(0, 3.4, z);
+        worldGroup.add(l);
+        flickeringLights.push(l);
+      }
 
-          // Points de patrouille & CCTV
-          if ((r + c) % 3 === 0) patrolPoints.push(new THREE.Vector3(x, 0, z));
-          if ((r === 1 || r === rows - 2) && (c === 1 || c === cols - 2 || c === Math.floor(cols / 2))) {
-            cctvPoints.push(new THREE.Vector3(x, WALL_H - 0.55, z));
-          }
-
-          // Éclairage de couloir régulier
-          if (r % 3 === 1 && c % 3 === 1) {
-            const isRed = (r + c) % 2 === 0;
-            const l = new THREE.PointLight(isRed ? 0xff4433 : 0x99ccff, 3.2, 13);
-            l.position.set(x, WALL_H - 0.4, z);
-            levelGroup.add(l);
-            flickeringLights.push({ light: l, base: 3.2, offset: r * 3 + c });
-          }
-
-          if (ch === 'S') {
-            camera.position.set(x, 1.65, z);
-            yaw = Math.PI; pitch = 0;
-          } else if (ch === 'M') {
-            monster = createMonster();
-            monster.position.set(x, 0, z);
-            levelGroup.add(monster);
-          } else if (ch === 'E') {
-            exitDoor = new THREE.Mesh(
-              new THREE.BoxGeometry(2.4, 3.0, 0.35),
-              new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x550000, roughness: 0.35 })
-            );
-            exitDoor.position.set(x, 1.5, z);
-            levelGroup.add(exitDoor);
-            exitLight = new THREE.PointLight(0xff2222, 4.5, 10);
-            exitLight.position.set(x, 2.5, z);
-            levelGroup.add(exitLight);
-          } else if (ch === 'L') {
-            // Casier de cachette vert
-            const lk = new THREE.Group();
-            const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.5, 1.15), lockerMat);
-            body.position.y = 1.25;
-            body.castShadow = true; body.receiveShadow = true;
-            lk.add(body);
-            const led = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
-            led.position.set(0, 2.35, 0.59);
-            lk.add(led);
-            lk.position.set(x, 0, z);
-            levelGroup.add(lk);
-            lockers.push({ pos: new THREE.Vector3(x, 0, z), mesh: lk });
-          } else if (ch === 'F') {
-            spawnItem('fuse', x, z, 0x38bdf8, 0x0284c7);
-          } else if (ch === 'K') {
-            spawnItem('key', x, z, 0xfacc15, 0xca8a04);
-          } else if (ch === 'B') {
-            spawnItem('battery', x, z, 0x4ade80, 0x16a34a);
-          } else if (ch === 'C') {
-            const crate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), crateMat);
-            crate.position.set(x + 0.8, 0.55, z + 0.6);
-            crate.rotation.y = 0.35;
-            crate.castShadow = true; crate.receiveShadow = true;
-            levelGroup.add(crate);
-            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.05, 10), pipeMat);
-            barrel.position.set(x - 0.85, 0.52, z - 0.7);
-            barrel.castShadow = true;
-            levelGroup.add(barrel);
-          } else if (ch === 'T') {
-            const desk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.8), pipeMat);
-            desk.position.set(x, 0.45, z - 0.9);
-            const screen = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.08), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-            screen.position.set(x, 1.2, z - 0.9);
-            levelGroup.add(desk, screen);
-          }
-        }
+      if (z < -8 && z > -(length - 14)) {
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.1, 1.15), crateMat);
+        const side = (Math.abs(z) / 10) % 2 === 0 ? -3.1 : 3.1;
+        crate.position.set(side, 0.55, z - 4);
+        worldGroup.add(crate);
+        colliders.push({ x: side, z: z - 4, r: 0.9 });
       }
     }
 
-    // Poussière en suspension
-    const dCount = 220;
-    const dGeo = new THREE.BufferGeometry();
-    const dPos = new Float32Array(dCount * 3);
-    for (let i = 0; i < dCount; i++) {
-      dPos[i * 3] = Math.random() * cols * CELL;
-      dPos[i * 3 + 1] = Math.random() * WALL_H;
-      dPos[i * 3 + 2] = Math.random() * rows * CELL;
-    }
-    dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
-    dustParticles = new THREE.Points(
-      dGeo,
-      new THREE.PointsMaterial({ color: 0xffffff, size: 0.04, transparent: true, opacity: 0.32 })
+    // Casiers verts (cachettes)
+    const lockerZs = lvl === 1 ? [-12, -32, -46] : [-14, -28, -44, -58];
+    lockerZs.forEach((z, idx) => {
+      const x = idx % 2 === 0 ? -4.1 : 4.1;
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.35, 0.95), lockerMat);
+      body.position.y = 1.17;
+      const vent = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.45, 0.55),
+        new THREE.MeshBasicMaterial({ color: 0x050a07 })
+      );
+      vent.position.set(x < 0 ? 0.48 : -0.48, 1.72, 0);
+      g.add(body, vent);
+      g.position.set(x, 0, z);
+      worldGroup.add(g);
+      lockers.push({ x, z, side: x < 0 ? 1 : -1 });
+    });
+
+    // Fusibles
+    const fusePos = lvl === 1
+      ? [[-2.9, -20], [2.9, -40]]
+      : [[-2.9, -18], [3.0, -38], [-2.7, -56]];
+    fusePos.forEach(([x, z]) => {
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.5, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0x33bbff, emissive: 0x0088ff, emissiveIntensity: 1.8 })
+      );
+      const gl = new THREE.PointLight(0x33bbff, 3.0, 7);
+      g.add(box, gl);
+      g.position.set(x, 1.2, z);
+      worldGroup.add(g);
+      items.push({ type: 'fuse', mesh: g, collected: false });
+    });
+
+    // Pile de rechange
+    const batPos = lvl === 1 ? [[2.8, -26]] : [[-2.8, -32], [2.8, -50]];
+    batPos.forEach(([x, z]) => {
+      const g = new THREE.Group();
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.34, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf2c94c, emissive: 0xaa8000, emissiveIntensity: 1.4 })
+      );
+      const gl = new THREE.PointLight(0xf2c94c, 2.2, 5);
+      g.add(cyl, gl);
+      g.position.set(x, 1.0, z);
+      worldGroup.add(g);
+      items.push({ type: 'battery', mesh: g, collected: false });
+    });
+
+    // Porte de sortie
+    const exitZ = -length + 4.5;
+    doorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(2.8, 3.1, 0.35),
+      new THREE.MeshStandardMaterial({ color: 0x991111, emissive: 0x550000 })
     );
-    levelGroup.add(dustParticles);
+    doorMesh.position.set(0, 1.55, exitZ);
+    doorLight = new THREE.PointLight(0xff2222, 4.5, 11);
+    doorLight.position.set(0, 2.2, exitZ + 1.4);
+    worldGroup.add(doorMesh, doorLight);
+    scene.add(worldGroup);
 
-    updateHUD();
+    // Positions de départ
+    camera.position.set(0, 1.65, 1.8);
+    yaw = 0; pitch = 0;
+    monster.position.set(0, 0, exitZ + 12);
+    monster.userData.exitZ = exitZ;
+    monster.userData.limitZ = exitZ + 1.6;
   }
 
-  function spawnItem(type, x, z, colorHex, emissiveHex) {
-    const g = new THREE.Group();
-    const geo = type === 'key'
-      ? new THREE.BoxGeometry(0.42, 0.26, 0.05)
-      : (type === 'battery' ? new THREE.CylinderGeometry(0.11, 0.11, 0.32, 8) : new THREE.BoxGeometry(0.28, 0.44, 0.2));
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshStandardMaterial({ color: colorHex, emissive: emissiveHex, emissiveIntensity: 1.4, roughness: 0.3 })
-    );
-    const glow = new THREE.PointLight(colorHex, 2.2, 5.5);
-    g.add(mesh, glow);
-    g.position.set(x, 1.15, z);
-    levelGroup.add(g);
-    items.push({ type, mesh: g, collected: false });
-  }
-
-  function updateHUD() {
-    const cfg = LEVELS[currentLevelIdx];
-    document.getElementById('levelTitle').textContent = cfg.name;
-    document.getElementById('objectiveText').textContent = cfg.objective;
-    const keyTxt = cfg.needKey ? ` | Carte : ${hasKey ? 'Oui' : 'Non'}` : '';
-    document.getElementById('itemsText').textContent = `Fusibles : ${fusesCollected}/${cfg.needFuses}${keyTxt}`;
-  }
-
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.style.opacity = '1';
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2800);
-  }
-
-  // =========================================================
-  // INTERACTIONS (Lampe, Casiers, Items, CCTV)
-  // =========================================================
   function toggleLight() {
-    if (battery <= 0) return;
+    if (battery <= 0 && !lightOn) return;
     lightOn = !lightOn;
     flashlight.visible = lightOn;
-    playTone(lightOn ? 880 : 540, 140, 0.04, 'square', 0.07);
-    if (isHidden) {
-      document.getElementById('statusBadge').textContent = lightOn ? 'CACHÉ — LAMPE ALLUMÉE (RISQUÉ)' : 'CACHÉ — LAMPE ÉTEINTE';
-    }
+    const btn = document.getElementById('btnLight');
+    btn.classList.toggle('active', lightOn);
+    playTone(lightOn ? 880 : 520, 120, 0.04, 'square', 0.07);
   }
 
-  function toggleCCTV() {
-    if (!isPlaying || cctvPoints.length === 0) return;
-    cctvMode = !cctvMode;
-    document.getElementById('cctv-overlay').style.display = cctvMode ? 'block' : 'none';
-    playTone(cctvMode ? 620 : 420, 300, 0.06, 'sine', 0.06);
-    if (cctvMode) {
-      cctvIdx = (cctvIdx + 1) % cctvPoints.length;
-      document.getElementById('cctv-label').textContent = `CAM-0${cctvIdx + 1} // SECTEUR ACTIF`;
-    }
-  }
-
-  function interact() {
-    if (!isPlaying || cctvMode) return;
-
-    // Sortir du casier si caché
+  function performAction() {
+    if (!isPlaying) return;
     if (isHidden) {
       isHidden = false;
-      currentLocker = null;
-      camera.position.copy(savedPlayerPos);
+      camera.position.copy(savedPosBeforeHide);
+      yaw = savedYawBeforeHide;
       document.getElementById('locker-overlay').style.display = 'none';
-      document.getElementById('statusBadge').style.display = 'none';
-      playTone(220, 110, 0.14, 'sawtooth', 0.08, true);
+      document.getElementById('hiddenBadge').style.display = 'none';
+      playTone(220, 140, 0.14, 'triangle', 0.12, true);
       return;
     }
 
-    // Ramasser un item proche
+    // Ramasser item proche
     for (const it of items) {
-      if (!it.collected && camera.position.distanceTo(it.mesh.position) < 2.6) {
+      if (!it.collected && camera.position.distanceTo(it.mesh.position) < 2.8) {
         it.collected = true;
         it.mesh.visible = false;
-        playTone(520, 980, 0.18, 'sine', 0.11, true);
         if (it.type === 'fuse') {
           fusesCollected++;
-          showToast(`Fusible récupéré (${fusesCollected}/${LEVELS[currentLevelIdx].needFuses})`);
-        } else if (it.type === 'key') {
-          hasKey = true;
-          showToast("Carte d'accès récupérée !");
-        } else if (it.type === 'battery') {
-          battery = Math.min(100, battery + 45);
-          showToast("Pile ramassée (+45% batterie)");
+          document.getElementById('fuseCount').textContent = `${fusesCollected} / ${fusesRequired}`;
+          playTone(460, 920, 0.18, 'sine', 0.14, true);
+          if (fusesCollected >= fusesRequired) {
+            doorMesh.material.color.setHex(0x16a34a);
+            doorMesh.material.emissive.setHex(0x0a662b);
+            doorLight.color.setHex(0x22ff66);
+          }
+        } else {
+          battery = Math.min(100, battery + 55);
+          playTone(580, 1100, 0.14, 'sine', 0.12);
         }
-        checkDoorUnlock();
-        updateHUD();
         return;
       }
     }
 
     // Entrer dans un casier proche
     for (const lk of lockers) {
-      if (camera.position.distanceTo(new THREE.Vector3(lk.pos.x, 1.65, lk.pos.z)) < 2.6) {
+      const dist = Math.hypot(camera.position.x - lk.x, camera.position.z - lk.z);
+      if (dist < 2.7) {
         isHidden = true;
-        currentLocker = lk;
-        savedPlayerPos.copy(camera.position);
-        camera.position.set(lk.pos.x, 1.65, lk.pos.z);
+        savedPosBeforeHide.copy(camera.position);
+        savedYawBeforeHide = yaw;
+        camera.position.set(lk.x + lk.side * 0.15, 1.68, lk.z);
+        yaw = lk.side > 0 ? -Math.PI / 2 : Math.PI / 2;
+        pitch = 0;
         document.getElementById('locker-overlay').style.display = 'block';
-        const badge = document.getElementById('statusBadge');
-        badge.style.display = 'block';
-        badge.textContent = lightOn ? 'CACHÉ — LAMPE ALLUMÉE (RISQUÉ)' : 'CACHÉ — LAMPE ÉTEINTE';
-        playTone(140, 260, 0.15, 'sawtooth', 0.08, true);
+        document.getElementById('hiddenBadge').style.display = 'block';
+        playTone(150, 90, 0.18, 'triangle', 0.14, true);
         return;
       }
     }
   }
 
-  function checkDoorUnlock() {
-    const cfg = LEVELS[currentLevelIdx];
-    const ready = fusesCollected >= cfg.needFuses && (!cfg.needKey || hasKey);
-    if (ready && exitDoor) {
-      exitDoor.material.color.setHex(0x16a34a);
-      exitDoor.material.emissive.setHex(0x14532d);
-      exitLight.color.setHex(0x4ade80);
-      showToast("Porte de sortie déverrouillée !");
-    }
-  }
-
-  // =========================================================
-  // CONTRÔLES
-  // =========================================================
   function onKeyDown(e) {
     keys[e.code] = true;
-    if (!isPlaying) return;
     if (e.code === 'KeyF') toggleLight();
-    if (e.code === 'KeyE') interact();
-    if (e.code === 'KeyC') toggleCCTV();
+    if (e.code === 'KeyE') performAction();
   }
 
   function onMouseMove(e) {
-    if (!isPlaying || cctvMode || document.pointerLockElement !== renderer.domElement) return;
+    if (!isPlaying || isHidden || document.pointerLockElement !== renderer.domElement) return;
     yaw -= e.movementX * 0.0022;
     pitch -= e.movementY * 0.0022;
     pitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch));
   }
 
   function setupMobileControls() {
-    const bind = (id, key) => {
-      const el = document.getElementById(id);
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
-      el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+    const joyBase = document.getElementById('joy-base');
+    const joyStick = document.getElementById('joy-stick');
+    const lookZone = document.getElementById('look-zone');
+    const btnLight = document.getElementById('btnLight');
+    const btnUse = document.getElementById('btnUse');
+    const btnSprint = document.getElementById('btnSprint');
+
+    const maxR = 40;
+    const updateJoy = (touch) => {
+      const rect = joyBase.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      joyStick.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
     };
-    bind('mFwd', 'KeyW'); bind('mBack', 'KeyS');
-    bind('mLeft', 'ArrowLeft'); bind('mRight', 'ArrowRight');
-    document.getElementById('mLight').addEventListener('touchstart', (e) => { e.preventDefault(); toggleLight(); });
-    document.getElementById('mUse').addEventListener('touchstart', (e) => { e.preventDefault(); interact(); });
-    document.getElementById('mCCTV').addEventListener('touchstart', (e) => { e.preventDefault(); toggleCCTV(); });
+
+    joyBase.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (joyTouchId === null) {
+        joyTouchId = e.changedTouches[0].identifier;
+        updateJoy(e.changedTouches[0]);
+      }
+    }, { passive: false });
+
+    joyBase.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) updateJoy(t);
+      }
+    }, { passive: false });
+
+    const endJoy = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVec.x = 0; joyVec.y = 0;
+          joyStick.style.transform = 'translate(0px, 0px)';
+        }
+      }
+    };
+    joyBase.addEventListener('touchend', endJoy);
+    joyBase.addEventListener('touchcancel', endJoy);
+
+    // Rotation caméra au doigt
+    lookZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (lookTouchId === null) {
+        const t = e.changedTouches[0];
+        lookTouchId = t.identifier;
+        lastLookX = t.clientX;
+        lastLookY = t.clientY;
+      }
+    }, { passive: false });
+
+    lookZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      if (!isPlaying || isHidden) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+          yaw -= dx * 0.0052;
+          pitch -= dy * 0.0042;
+          pitch = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, pitch));
+        }
+      }
+    }, { passive: false });
+
+    const endLook = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) lookTouchId = null;
+      }
+    };
+    lookZone.addEventListener('touchend', endLook);
+    lookZone.addEventListener('touchcancel', endLook);
+
+    // Boutons d'action
+    btnLight.classList.toggle('active', lightOn);
+    btnLight.addEventListener('touchstart', (e) => { e.preventDefault(); toggleLight(); }, { passive: false });
+    btnUse.addEventListener('touchstart', (e) => { e.preventDefault(); performAction(); }, { passive: false });
+    btnSprint.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      mobileSprint = true;
+      btnSprint.classList.add('sprint-on');
+    }, { passive: false });
+    const stopSprint = (e) => {
+      e.preventDefault();
+      mobileSprint = false;
+      btnSprint.classList.remove('sprint-on');
+    };
+    btnSprint.addEventListener('touchend', stopSprint, { passive: false });
+    btnSprint.addEventListener('touchcancel', stopSprint, { passive: false });
   }
 
   function onResize() {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    cctvCamera.aspect = window.innerWidth / window.innerHeight;
-    cctvCamera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
-    composer.setSize(window.innerWidth, window.innerHeight);
   }
 
-  function collidesAt(nx, nz, radius = 0.52) {
-    for (const c of colliders) {
-      if (Math.abs(nx - c.x) < c.half + radius && Math.abs(nz - c.z) < c.half + radius) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // =========================================================
-  // BOUCLE PRINCIPALE (60 FPS FLUIDE)
-  // =========================================================
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
 
-    // Clignotement subtil des néons
-    flickeringLights.forEach((o) => {
-      o.light.intensity = Math.random() > 0.985 ? o.base * 0.35 : o.base + Math.sin(t * 4 + o.offset) * 0.25;
+    flickeringLights.forEach((l, i) => {
+      l.intensity = Math.random() > 0.975 ? Math.random() * 2.5 : 3.4 + Math.sin(t * 5 + i) * 0.4;
     });
-    if (dustParticles) dustParticles.position.y = Math.sin(t * 0.35) * 0.15;
+    if (dustParticles) dustParticles.position.y = Math.sin(t * 0.35) * 0.14;
 
     if (isPlaying) {
-      // Gouttes d'eau réverbérées aléatoires
       dripTimer -= dt;
-      if (dripTimer <= 0) {
-        playWaterDrip();
-        dripTimer = 5 + Math.random() * 8;
+      if (dripTimer <= 0) { playDrip(); dripTimer = 3.5 + Math.random() * 4; }
+
+      if (!isHidden) {
+        if (keys['ArrowLeft']) yaw += 1.9 * dt;
+        if (keys['ArrowRight']) yaw -= 1.9 * dt;
       }
 
-      if (!cctvMode) {
-        if (keys['ArrowLeft']) yaw += 2.0 * dt;
-        if (keys['ArrowRight']) yaw -= 2.0 * dt;
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = yaw;
-        camera.rotation.x = pitch;
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
 
-        const sprinting = !isHidden && (keys['ShiftLeft'] || keys['ShiftRight']) && stamina > 5;
-        let moving = false;
+      // Déplacement combiné PC + Mobile
+      let fwdInput = joyVec.y * -1;
+      let sideInput = joyVec.x;
+      if (keys['KeyW'] || keys['ArrowUp']) fwdInput += 1;
+      if (keys['KeyS'] || keys['ArrowDown']) fwdInput -= 1;
+      if (keys['KeyD']) sideInput += 1;
+      if (keys['KeyA']) sideInput -= 1;
 
-        if (!isHidden) {
-          const speed = (sprinting ? 5.6 : 3.4) * dt;
-          const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-          const move = new THREE.Vector3();
-          if (keys['KeyW'] || keys['ArrowUp']) move.add(fwd);
-          if (keys['KeyS'] || keys['ArrowDown']) move.sub(fwd);
-          if (keys['KeyA']) move.sub(right);
-          if (keys['KeyD']) move.add(right);
+      const sprinting = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileSprint) && stamina > 5 && !isHidden;
+      const moveSpeed = (sprinting ? 5.8 : 3.4) * dt;
+      const moving = !isHidden && (Math.abs(fwdInput) > 0.08 || Math.abs(sideInput) > 0.08);
 
-          if (move.lengthSq() > 0) {
-            move.normalize().multiplyScalar(speed);
-            if (!collidesAt(camera.position.x + move.x, camera.position.z)) camera.position.x += move.x;
-            if (!collidesAt(camera.position.x, camera.position.z + move.z)) camera.position.z += move.z;
-            moving = true;
-          }
+      if (moving) {
+        const len = Math.max(1, Math.hypot(fwdInput, sideInput));
+        fwdInput /= len; sideInput /= len;
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const nextX = camera.position.x + (forward.x * fwdInput + right.x * sideInput) * moveSpeed;
+        const nextZ = camera.position.z + (forward.z * fwdInput + right.z * sideInput) * moveSpeed;
+
+        let blocked = false;
+        for (const c of colliders) {
+          if (Math.hypot(nextX - c.x, nextZ - c.z) < c.r) blocked = true;
+        }
+        if (!blocked) {
+          camera.position.x = Math.max(-4.1, Math.min(4.1, nextX));
+          camera.position.z = Math.max(monster.userData.limitZ, Math.min(3.1, nextZ));
         }
 
-        if (moving && sprinting) stamina = Math.max(0, stamina - 26 * dt);
-        else stamina = Math.min(100, stamina + 16 * dt);
-
-        if (moving) {
-          bobTimer += dt * (sprinting ? 14 : 9);
-          camera.position.y = 1.65 + Math.sin(bobTimer) * (sprinting ? 0.075 : 0.042);
-          stepCooldown -= dt;
-          if (stepCooldown <= 0) {
-            playFootstep(sprinting);
-            stepCooldown = sprinting ? 0.3 : 0.48;
-          }
-        } else {
-          camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.65, dt * 6);
+        bobTimer += dt * (sprinting ? 14 : 9);
+        camera.position.y = 1.65 + Math.sin(bobTimer) * (sprinting ? 0.07 : 0.04);
+        stepCooldown -= dt;
+        if (stepCooldown <= 0) {
+          playFootstep(sprinting);
+          stepCooldown = sprinting ? 0.3 : 0.48;
         }
+      } else if (!isHidden) {
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.65, dt * 6);
       }
 
-      // Batterie
+      if (moving && sprinting) stamina = Math.max(0, stamina - 26 * dt);
+      else stamina = Math.min(100, stamina + 16 * dt);
+
       if (lightOn) {
         battery = Math.max(0, battery - 1.15 * dt);
-        if (battery <= 0) { lightOn = false; flashlight.visible = false; }
-        flashlight.intensity = (battery < 18 && Math.random() > 0.85) ? 4 : 15;
+        if (battery <= 0) {
+          lightOn = false; flashlight.visible = false;
+          document.getElementById('btnLight').classList.remove('active');
+        }
+        flashlight.intensity = (battery < 18 && Math.random() > 0.85) ? 3.5 : 13;
       }
+
       document.getElementById('batBar').style.width = `${battery}%`;
-      document.getElementById('batPct').textContent = `${Math.round(battery)}%`;
       document.getElementById('stamBar').style.width = `${stamina}%`;
+      document.getElementById('batPct').textContent = `${Math.round(battery)}%`;
       document.getElementById('stamPct').textContent = `${Math.round(stamina)}%`;
 
-      // Invites contextuelles [E]
+      // Détection d'interaction
       const promptEl = document.getElementById('prompt');
+      const btnUse = document.getElementById('btnUse');
       let promptTxt = '';
+      nearAction = false;
+
       if (isHidden) {
-        promptTxt = "Appuyez sur [E] pour sortir du casier";
-      } else if (!cctvMode) {
+        promptTxt = isTouch ? 'Touchez ACTION pour sortir' : '[E] Sortir du casier';
+        nearAction = true;
+      } else {
         for (const it of items) {
           if (!it.collected) {
-            it.mesh.rotation.y += dt * 1.8;
-            if (camera.position.distanceTo(it.mesh.position) < 2.6) {
-              promptTxt = it.type === 'fuse' ? "[E] Prendre le fusible" : (it.type === 'key' ? "[E] Prendre la carte d'accès" : "[E] Prendre la pile");
+            it.mesh.rotation.y += dt * 1.6;
+            if (camera.position.distanceTo(it.mesh.position) < 2.8) {
+              promptTxt = it.type === 'fuse' ? 'Prendre le fusible' : 'Prendre la pile';
+              nearAction = true;
             }
           }
         }
-        if (!promptTxt) {
+        if (!nearAction) {
           for (const lk of lockers) {
-            if (camera.position.distanceTo(new THREE.Vector3(lk.pos.x, 1.65, lk.pos.z)) < 2.6) {
-              promptTxt = "[E] Se cacher dans le casier";
-              break;
+            if (Math.hypot(camera.position.x - lk.x, camera.position.z - lk.z) < 2.7) {
+              promptTxt = 'Se cacher dans le casier';
+              nearAction = true;
             }
           }
+        }
+        if (!nearAction && camera.position.z <= monster.userData.limitZ + 1.5 && fusesCollected < fusesRequired) {
+          promptTxt = `Porte verrouillée (${fusesCollected}/${fusesRequired} fusibles)`;
         }
       }
 
-      // Vérification porte de sortie
-      if (exitDoor && !isHidden) {
-        const dExit = camera.position.distanceTo(new THREE.Vector3(exitDoor.position.x, 1.65, exitDoor.position.z));
-        const cfg = LEVELS[currentLevelIdx];
-        const unlocked = fusesCollected >= cfg.needFuses && (!cfg.needKey || hasKey);
-        if (dExit < 2.2) {
-          if (unlocked) {
-            if (currentLevelIdx === 0) {
-              try { localStorage.setItem('corridor_zero_level', '1'); } catch (e) {}
-              showToast("Accès au Niveau 2 déverrouillé !");
-              buildLevel(1);
-            } else {
-              endGame("COMPLEXE ÉVACUÉ", "Vous avez survécu aux deux niveaux de Corridor Zero.");
-            }
-          } else {
-            promptTxt = "Porte verrouillée — trouvez tous les objectifs";
-          }
-        }
-      }
       promptEl.textContent = promptTxt;
       promptEl.style.display = promptTxt ? 'block' : 'none';
+      btnUse.classList.toggle('ready', nearAction);
 
-      // =========================================================
-      // IA & ANIMATION DU MONSTRE
-      // =========================================================
-      if (monster) {
-        const cfg = LEVELS[currentLevelIdx];
-        const dist = monster.position.distanceTo(new THREE.Vector3(camera.position.x, 0, camera.position.z));
-        const playerDetectable = !(isHidden && !lightOn);
-        const detectRange = lightOn ? 14.5 : 7.5;
+      // IA du monstre
+      const dir = new THREE.Vector3().subVectors(camera.position, monster.position);
+      dir.y = 0;
+      const dist = dir.length();
+      const canSeePlayer = !isHidden && (lightOn || dist < 6.5 || sprinting);
 
-        if (playerDetectable && dist < detectRange) {
-          monsterState = 'chase';
-          lastKnownPlayerPos.set(camera.position.x, 0, camera.position.z);
-          investigateTimer = 4.0;
-        } else if (monsterState === 'chase') {
-          investigateTimer -= dt;
-          if (investigateTimer <= 0) monsterState = 'patrol';
+      if (canSeePlayer) {
+        dir.normalize();
+        const mSpeed = (currentLevel === 1 ? 1.85 : 2.35) * (lightOn ? 1.05 : 0.72);
+        monster.position.addScaledVector(dir, mSpeed * dt);
+        monster.lookAt(camera.position.x, monster.position.y, camera.position.z);
+      } else {
+        // Patrouille fluide si le joueur est caché
+        monster.position.z += Math.sin(t * 0.45) * 1.4 * dt;
+        monster.rotation.y = Math.sin(t * 0.45) > 0 ? 0 : Math.PI;
+      }
+
+      monster.position.y = Math.abs(Math.sin(t * 6.5)) * 0.08;
+      const armL = monster.getObjectByName('armL');
+      const armR = monster.getObjectByName('armR');
+      if (armL && armR) {
+        armL.rotation.x = 0.25 + Math.sin(t * 6.5) * 0.25;
+        armR.rotation.x = 0.25 - Math.sin(t * 6.5) * 0.25;
+      }
+
+      const danger = isHidden ? Math.max(0, Math.min(0.6, 1 - dist / 10)) : Math.max(0, Math.min(1, 1 - (dist - 2) / 14));
+      if (danger > 0.12) {
+        heartbeatTimer -= dt;
+        if (heartbeatTimer <= 0) {
+          playHeartbeat(danger);
+          heartbeatTimer = Math.max(0.28, 1.05 - danger * 0.75);
         }
+      }
 
-        let target = patrolPoints[patrolIdx] || monster.position;
-        let mSpeed = cfg.monsterSpeedPatrol;
-        if (monsterState === 'chase') {
-          target = lastKnownPlayerPos;
-          mSpeed = cfg.monsterSpeedChase;
-        } else if (patrolPoints.length > 0 && monster.position.distanceTo(target) < 1.2) {
-          patrolIdx = (patrolIdx + 1) % patrolPoints.length;
-        }
+      if (!isHidden && dist < 1.05) {
+        document.getElementById('flash').style.opacity = '0.9';
+        playTone(170, 42, 0.55, 'sawtooth', 0.35, true);
+        endGame("VOUS AVEZ ÉTÉ ATTRAPÉ", "L'entité vous a trouvé.");
+      }
 
-        const dir = new THREE.Vector3().subVectors(target, monster.position);
-        dir.y = 0;
-        if (dir.length() > 0.2) {
-          dir.normalize();
-          const stepX = dir.x * mSpeed * dt;
-          const stepZ = dir.z * mSpeed * dt;
-          if (!collidesAt(monster.position.x + stepX, monster.position.z, 0.4)) monster.position.x += stepX;
-          if (!collidesAt(monster.position.x, monster.position.z + stepZ, 0.4)) monster.position.z += stepZ;
-          monster.lookAt(monster.position.x + dir.x, 0, monster.position.z + dir.z);
-        }
-
-        // Animation boitante & bras oscillants
-        const animRate = monsterState === 'chase' ? 10 : 5.5;
-        monster.position.y = Math.abs(Math.sin(t * animRate)) * 0.08;
-        if (monsterParts.armL) {
-          monsterParts.armL.rotation.x = Math.sin(t * animRate) * 0.45;
-          monsterParts.armR.rotation.x = -Math.sin(t * animRate) * 0.45;
-          monsterParts.legL.rotation.x = -Math.sin(t * animRate) * 0.4;
-          monsterParts.legR.rotation.x = Math.sin(t * animRate) * 0.4;
-          monsterParts.head.rotation.z = Math.sin(t * 2.5) * 0.18;
-        }
-
-        // Effets de danger & battement de cœur
-        const danger = Math.max(0, Math.min(1, 1 - (dist - 2) / 14));
-        horrorPass.uniforms.danger.value = danger;
-        horrorPass.uniforms.vignette.value = 1.05 + danger * 0.55;
-
-        if (danger > 0.12) {
-          heartbeatTimer -= dt;
-          if (heartbeatTimer <= 0) {
-            playHeartbeat(danger);
-            heartbeatTimer = Math.max(0.28, 1.0 - danger * 0.72);
-          }
-        }
-
-        // Capture du joueur
-        if (playerDetectable && dist < 1.15) {
-          document.getElementById('flash').style.opacity = '0.9';
-          playTone(170, 38, 0.65, 'sawtooth', 0.35, true);
-          endGame("VOUS AVEZ ÉTÉ ATTRAPÉ", "L'entité vous a repéré dans le complexe.");
+      if (camera.position.z <= monster.userData.limitZ + 0.5 && fusesCollected >= fusesRequired) {
+        if (currentLevel === 1) {
+          loadLevel(2);
+          playTone(300, 620, 0.4, 'sine', 0.16, true);
+        } else {
+          endGame("SURVÉCU !", "Vous vous êtes échappé du complexe.");
         }
       }
     }
 
-    // Rendu caméra normale ou CCTV
-    if (cctvMode && cctvPoints.length > 0) {
-      const p = cctvPoints[cctvIdx];
-      cctvCamera.position.copy(p);
-      if (monster) cctvCamera.lookAt(monster.position.x, 1.5, monster.position.z);
-      renderer.render(scene, cctvCamera);
-    } else {
-      composer.render();
-    }
-  }
-
-  function startGame(levelIdx = 0) {
-    initAudio();
-    document.getElementById('overlay').style.display = 'none';
-    document.getElementById('flash').style.opacity = '0';
-    buildLevel(levelIdx);
-    isPlaying = true;
-    if (renderer.domElement.requestPointerLock) renderer.domElement.requestPointerLock();
+    renderer.render(scene, camera);
   }
 
   function endGame(title, text) {
     isPlaying = false;
-    cctvMode = false;
-    document.getElementById('cctv-overlay').style.display = 'none';
     if (document.pointerLockElement) document.exitPointerLock();
     const ov = document.getElementById('overlay');
     ov.style.display = 'flex';
     ov.querySelector('h1').textContent = title;
-    document.getElementById('overlayDesc').textContent = text;
-    document.getElementById('startBtn').textContent = "Rejouer";
+    ov.querySelector('p').textContent = text;
+    const btn = document.getElementById('startBtn');
+    btn.textContent = "Rejouer";
+    btn.onclick = () => location.reload();
   }
 
-  document.getElementById('startBtn').addEventListener('click', () => startGame(0));
+  document.getElementById('startBtn').addEventListener('click', () => {
+    initAudio();
+    document.getElementById('overlay').style.display = 'none';
+    isPlaying = true;
+    if (!isTouch && renderer.domElement.requestPointerLock) {
+      renderer.domElement.requestPointerLock();
+    }
+  });
+
   initThree();
 </script>
 </body>
