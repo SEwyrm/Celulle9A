@@ -14,6 +14,7 @@ Dans le tableau de bord Cloudflare : Workers & Pages → créer une application 
 - `js/monster.js` : la créature et son comportement
 - `js/main.js` : contrôles, énigmes, peurs
 - `js/audio.js` : bande son
+- `js/musicbox.js` : la boîte à musique qui attire la créature (touche R)
 - `js/scares.js` : porte, chaise, silhouette, pas, coupure de courant
 - `js/weather.js` : pluie, éclairs, tonnerre
 - `assets/` : textures et sons (créés pour ce jeu)
