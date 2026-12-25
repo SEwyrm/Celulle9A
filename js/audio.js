@@ -1,7 +1,7 @@
 // Bande son : musique en boucles et bruits placés dans l'espace.
 const NAMES = ['amb', 'tension', 'chase', 'step0', 'step1', 'step2', 'step3', 'creak0', 'creak1', 'creak2', 'knock', 'slam',
   'girl0', 'girl1', 'girl2', 'whisper0', 'whisper1', 'scream', 'breath', 'heart', 'pickup', 'click', 'unlock', 'paper', 'growl',
-  'rain', 'thunder0', 'thunder1', 'stomp', 'musicbox', 'shot'];
+  'rain', 'thunder0', 'thunder1', 'stomp', 'shot'];
 
 const files = Object.fromEntries(NAMES.map((n) => [n,
   fetch(new URL(`../assets/audio/${n}.mp3`, import.meta.url)).then((r) => r.arrayBuffer()).catch(() => null)]));
@@ -55,17 +55,6 @@ export const audio = {
       gain.connect(pan); pan.connect(master);
     } else gain.connect(master);
     src.start();
-  },
-  // boucle placée dans l'espace ; renvoie de quoi l'arrêter
-  loop(name, { vol = 1, at }) {
-    if (!ctx || !buffers[name]) return { stop() {} };
-    const src = ctx.createBufferSource(), gain = ctx.createGain(), pan = ctx.createPanner();
-    src.buffer = buffers[name]; src.loop = true; gain.gain.value = vol;
-    pan.panningModel = 'HRTF'; pan.distanceModel = 'inverse'; pan.refDistance = 3.5; pan.rolloffFactor = 0.9;
-    if (pan.positionX) { pan.positionX.value = at.x; pan.positionY.value = at.y ?? 0.3; pan.positionZ.value = at.z; }
-    else pan.setPosition(at.x, at.y ?? 0.3, at.z);
-    src.connect(gain); gain.connect(pan); pan.connect(master); src.start();
-    return { stop() { gain.gain.setTargetAtTime(0, ctx.currentTime, 0.12); src.stop(ctx.currentTime + 0.6); } };
   },
   listener(pos, yaw) {
     if (!ctx) return;
