@@ -157,7 +157,7 @@ export function createBrain(monster) {
       const dist = pos.distanceTo(flatPlayer);
       const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(monster.root.quaternion);
       const inView = facing.dot(flatPlayer.clone().sub(pos).normalize()) > 0.2;
-      const range = player.light ? 13 : 7;
+      const range = (player.light ? 13 : 7) * (player.sight || 1);
       const sees = this.grace <= 0 && !player.hidden && dist < range &&
         (inView || dist < 3.5 || (player.running && dist < 10)) && canSee(world, pos, flatPlayer);
       let spotted = false;

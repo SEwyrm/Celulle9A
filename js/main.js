@@ -9,6 +9,8 @@ import { LEVELS, ENDING } from './story.js';
 import { buildLevel, materials } from './world.js';
 import { createMonster, createBrain, canSee } from './monster.js';
 import { audio } from './audio.js';
+import { createWeather } from './weather.js';
+import { createScares } from './scares.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -17,6 +19,16 @@ const save = {
   get level() { try { return Math.min(LEVELS.length - 1, Number(localStorage.getItem('c9a-level')) || 0); } catch { return 0; } },
   set level(v) { try { localStorage.setItem('c9a-level', v); } catch { /* navigation privée */ } },
 };
+
+/* ---------- réglages ---------- */
+const DIFF = {
+  facile: { speed: 0.82, sight: 0.7, drain: 0.5, text: 'Elle est plus lente, voit moins loin, et la lampe dure longtemps.' },
+  normal: { speed: 1, sight: 1, drain: 1, text: 'Le jeu comme il a été pensé.' },
+  difficile: { speed: 1.12, sight: 1.2, drain: 1.8, text: 'Elle va vite, voit loin, et les piles comptent.' },
+};
+const settings = { volume: 85, light: 100, look: 100, diff: 'normal' };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('c9a-settings'))); } catch { /* pas de réglages enregistrés */ }
+if (!DIFF[settings.diff]) settings.diff = 'normal';
 
 /* ---------- rendu ---------- */
 const renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance' });
@@ -95,10 +107,16 @@ let world, level = 0, mode = 'menu', fuses = 0, powered = false, unlocked = fals
 let clock = 0, bob = 0, stepT = 0, beatT = 0, shake = 0, flicker = 0, fade = 0, apparition = 0, adapt = 1;
 let timers = {}, seen = new Set(), tasks = [];
 const later = (s, fn) => tasks.push({ t: s, fn });
+const weather = createWeather({ audio, later });
+const scares = createScares({
+  scene, audio, player, brain, say, appear,
+  shake: (v) => { shake = Math.max(shake, v); },
+  strike: () => weather.strike(),
+});
 
 function load(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
-  level = i; save.level = i;
+  level = i;
   const cfg = LEVELS[i];
   world = buildLevel(cfg, i + 1);
   scene.add(world.group);
@@ -111,6 +129,9 @@ function load(i) {
   timers = { girl: 9, knock: 20, creak: 5, whisper: 33 };
   seen = new Set(); tasks = [];
   brain.reset(world);
+  weather.reset(world, i);
+  scares.reset(world);
+  materials().flame.visible = true;
   monster.root.visible = true;
   closet(false);
   objective();
@@ -261,13 +282,15 @@ function toggleLight() {
 function leaveLevel() {
   mode = 'transition'; audio.play('creak1'); later(1.4, () => {
     audio.play('slam', { vol: 0.8 });
-    if (level + 1 < LEVELS.length) { load(level + 1); mode = 'play'; banner(LEVELS[level].name, LEVELS[level].goal); }
+    if (level + 1 < LEVELS.length) { load(level + 1); save.level = level; mode = 'play'; banner(LEVELS[level].name, LEVELS[level].goal); }
     else finish();
   });
 }
 function finish() {
   mode = 'end'; save.level = 0; unlockPointer(); closet(false);
   for (const n of ['tension', 'chase', 'breath']) audio.layer(n, 0);
+  audio.layer('rain', 0.05, 2); // la pluie s'arrête
+  scares.stop();
   $('endTitle').textContent = 'Tu es sorti.';
   $('endText').textContent = ENDING;
   $('retry').textContent = 'Recommencer';
@@ -313,6 +336,7 @@ function caught() {
   if (mode !== 'play' && mode !== 'keypad') return;
   mode = 'caught'; screen(null); unlockPointer();
   if (player.hidden) leave();
+  scares.stop();
   player.light = true; torch.visible = true;
   const fw = forward();
   monster.root.visible = true;
@@ -364,7 +388,7 @@ function turn(dx, dy, k) {
   if (player.hidden) player.yaw = THREE.MathUtils.clamp(player.yaw, player.hidden.yaw - 0.55, player.hidden.yaw + 0.55);
   player.pitch = THREE.MathUtils.clamp(player.pitch - dy * k, -1.1, 1.1);
 }
-addEventListener('mousemove', (e) => { if (document.pointerLockElement || e.buttons === 1) turn(e.movementX, e.movementY, 0.0022); });
+addEventListener('mousemove', (e) => { if (document.pointerLockElement || e.buttons === 1) turn(e.movementX, e.movementY, 0.0022 * settings.look / 100); });
 renderer.domElement.addEventListener('click', () => { if (mode === 'play' && !document.pointerLockElement) lock(); });
 
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, looker = { id: null, x: 0, y: 0 };
@@ -383,7 +407,7 @@ pad.addEventListener('pointermove', (e) => {
     if (d > max) { dx *= max / d; dy *= max / d; }
     stick.x = dx / max; stick.y = dy / max; knob.style.transform = `translate(${dx}px, ${dy}px)`;
   } else if (e.pointerId === looker.id) {
-    turn(e.clientX - looker.x, e.clientY - looker.y, 0.0055);
+    turn(e.clientX - looker.x, e.clientY - looker.y, 0.0055 * settings.look / 100);
     looker.x = e.clientX; looker.y = e.clientY;
   }
 });
@@ -403,7 +427,20 @@ $('resume').onclick = play;
 $('restart').onclick = () => { load(level); play(); };
 $('retry').onclick = () => { if ($('retry').textContent === 'Recommencer') load(0); else load(level); fade = 0; play(); banner(LEVELS[level].name, LEVELS[level].goal); };
 $('closeNote').onclick = play;
-$('volume').oninput = (e) => audio.setVolume(e.target.value / 100);
+function applySettings() {
+  audio.setVolume(settings.volume / 100);
+  player.sight = DIFF[settings.diff].sight;
+  for (const id of ['volume', 'light', 'look']) $(id).value = settings[id];
+  for (const b of document.querySelectorAll('[data-diff]')) b.classList.toggle('chosen', b.dataset.diff === settings.diff);
+  $('diffText').textContent = DIFF[settings.diff].text;
+  try { localStorage.setItem('c9a-settings', JSON.stringify(settings)); } catch { /* navigation privée */ }
+}
+for (const id of ['volume', 'light', 'look']) $(id).oninput = (e) => { settings[id] = Number(e.target.value); applySettings(); };
+for (const b of document.querySelectorAll('[data-diff]')) b.onclick = () => { settings.diff = b.dataset.diff; applySettings(); };
+$('openSettings').onclick = () => screen('settings');
+$('pauseSettings').onclick = () => screen('settings');
+$('closeSettings').onclick = () => screen(mode === 'pause' ? 'pause' : 'menu');
+applySettings();
 for (const b of document.querySelectorAll('[data-k]')) b.onclick = () => press(b.dataset.k);
 function begin(i) {
   audio.start();
@@ -452,7 +489,7 @@ function update(dt) {
   player.stamina = THREE.MathUtils.clamp(player.stamina + (player.running ? -17 : 13) * dt, 0, 100);
   if (player.stamina <= 1) { runHeld = false; $('bRun').classList.remove('held'); }
   if (player.light) {
-    player.battery = Math.max(0, player.battery - 0.5 * dt);
+    player.battery = Math.max(0, player.battery - 0.5 * DIFF[settings.diff].drain * dt);
     if (player.battery <= 0) { player.light = false; say('La lampe est morte. Il faut des piles.'); }
   }
 
@@ -468,7 +505,7 @@ function update(dt) {
       monster.root.position.copy(far[0]);
     }
   } else {
-    const r = brain.update(dt, world, player, LEVELS[level].speed);
+    const r = brain.update(dt, world, player, LEVELS[level].speed * DIFF[settings.diff].speed);
     dist = r.dist;
     brain.animate(clock);
     if (r.spotted) { audio.play('growl', { vol: 1.4, at: monster.root.position }); flicker = 0.7; }
@@ -478,14 +515,16 @@ function update(dt) {
 
   /* ambiance */
   const chasing = brain.state === 'chase';
+  weather.update(dt, player.pos);
+  scares.update(dt, !chasing && !player.hidden && apparition <= 0 && dist > 6);
   const danger = THREE.MathUtils.clamp(1 - (dist - 2) / 10, 0, 1);
   audio.layer('tension', danger * 0.75);
   audio.layer('chase', chasing ? 0.8 : 0, chasing ? 0.15 : 1.2);
   beatT -= dt;
   if (danger > 0.25 && beatT <= 0) { audio.play('heart', { vol: 0.3 + danger }); beatT = 1.15 - danger * 0.7; }
   grade.uniforms.danger.value += (Math.max(danger * 0.7, chasing ? 0.9 : 0) - grade.uniforms.danger.value) * Math.min(1, dt * 3);
-  if ((timers.girl -= dt) <= 0) { timers.girl = 15; if (!chasing) girl(); }
-  if ((timers.knock -= dt) <= 0) { timers.knock = 25; if (!chasing) knock(); }
+  if ((timers.girl -= dt) <= 0) { timers.girl = 15; if (!chasing && !scares.busy) girl(); }
+  if ((timers.knock -= dt) <= 0) { timers.knock = 25; if (!chasing && !scares.busy) knock(); }
   if ((timers.creak -= dt) <= 0) {
     timers.creak = 6 + Math.random() * 7;
     audio.play(`creak${Math.floor(Math.random() * 3)}`, { vol: 0.5, at: { x: player.pos.x + Math.random() * 12 - 6, y: 3, z: player.pos.z + Math.random() * 12 - 6 } });
@@ -520,7 +559,7 @@ function render(dt) {
   while (ahead < 5 && !collides(player.pos.x - Math.sin(player.yaw) * ahead, player.pos.z - Math.cos(player.yaw) * ahead, 0.05)) ahead += 0.2;
   const aim = mode === 'caught' ? 0.07 : THREE.MathUtils.clamp(Math.pow(ahead / 4.5, 1.3), 0.2, 1);
   adapt += (aim - adapt) * Math.min(1, dt * (mode === 'caught' ? 30 : 6));
-  torch.intensity = !player.light || player.hidden ? 0 : ((flicker > 0 && Math.random() > 0.55) || low ? 4 : 42) * adapt;
+  torch.intensity = !player.light || player.hidden || scares.blackout ? 0 : ((flicker > 0 && Math.random() > 0.55) || low ? 4 : 42) * adapt;
 
   const near = world.lights.map((l) => ({ l, d: l.pos.distanceTo(camera.position) })).sort((a, b) => a.d - b.d);
   const edge = near[pool.length]?.d ?? 30;
@@ -531,7 +570,8 @@ function render(dt) {
     light.position.copy(l.pos); light.color.setHex(l.color); light.distance = l.range;
     const fl = l.flicker ? 0.82 + Math.sin(clock * 13 + l.pos.x) * 0.1 + Math.sin(clock * 29 + l.pos.z) * 0.08 : 1;
     const out = flicker > 0 && Math.random() > 0.6 ? 0.15 : 1;
-    light.intensity = l.power * fl * out * THREE.MathUtils.clamp((edge - d) / 2, 0, 1);
+    const power = l.window ? (scares.blackout ? 0.35 : 1) + weather.flash * 9 : scares.blackout ? 0 : 1;
+    light.intensity = l.power * power * fl * out * THREE.MathUtils.clamp((edge - d) / 2, 0, 1);
   });
 
   if (world.exit) {
@@ -542,7 +582,11 @@ function render(dt) {
   grade.uniforms.fade.value = fade;
   grade.uniforms.time.value = clock;
   audio.listener(camera.position, player.yaw);
-  renderer.toneMappingExposure = player.hidden ? 3 : 1.4; // l'œil s'habitue au noir de l'armoire
+  const bright = settings.light / 100;
+  renderer.toneMappingExposure = (player.hidden ? 3 : 1.4) * bright; // l'œil s'habitue au noir de l'armoire
+  hemi.intensity = (scares.blackout ? 0.12 : 1.5 * bright) + weather.flash * 5;
+  materials().flame.visible = !scares.blackout;
+  world.night.color.setRGB(1.5, 1.6, 1.9).multiplyScalar(1 + weather.flash * 4);
   composer.render();
 }
 
@@ -578,5 +622,5 @@ if (save.level > 0) $('continue').hidden = false;
 requestAnimationFrame(frame);
 
 if (new URLSearchParams(location.search).has('debug')) {
-  window.game = { audio, player, brain, monster, get world() { return world; }, get mode() { return mode; }, load, act, appear, caught, press, renderer, update };
+  window.game = { audio, scares, weather, settings, player, brain, monster, get world() { return world; }, get mode() { return mode; }, load, act, appear, caught, press, renderer, update };
 }
