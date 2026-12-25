@@ -17,7 +17,7 @@ export function createWeather({ audio, later }) {
       world.rain.offset.y = (world.rain.offset.y + dt * 1.7) % 1;
       const d = Math.min(30, ...world.windows.map((w) => w.pos.distanceTo(pos)));
       const near = Math.max(0, Math.min(1, 1 - (d - 2) / 8));
-      audio.layer('rain', (level === 2 ? 0.45 : 0.18) + near * 0.35, 0.4); // le grenier est sous le toit
+      audio.layer('rain', (level === 2 ? 0.17 : 0.06) + near * 0.13, 0.4); // le grenier est sous le toit
     },
   };
   return weather;

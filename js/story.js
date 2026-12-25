@@ -4,7 +4,7 @@
 export const LEVELS = [
   {
     name: 'Le rez-de-chaussée', walls: 'paper1', lower: 'plank', ceil: 'plaster',
-    lamp: 0xffb070, fog: 0x07060a, speed: 3.15,
+    lamp: 0xff6a50, fog: 0x0e0304, speed: 3.15,
     lock: { type: 'fuses' },
     goal: 'Le courant est coupé. Trouve 2 fusibles.',
     writings: ['ne fais pas de bruit', 'elle compte'],
@@ -27,7 +27,7 @@ export const LEVELS = [
   },
   {
     name: "L'étage", walls: 'paper2', lower: 'dark', ceil: 'plaster',
-    lamp: 0xd9b48a, fog: 0x05070b, speed: 3.4,
+    lamp: 0xd85a48, fog: 0x0c0204, speed: 3.4,
     lock: { type: 'code', code: '2140' },
     goal: 'La porte a un cadenas à 4 chiffres.',
     writings: ['je te vois', 'cherche encore'],
@@ -52,7 +52,7 @@ export const LEVELS = [
   },
   {
     name: 'Le grenier', walls: 'brick', lower: null, ceil: 'plank',
-    lamp: 0xff8450, fog: 0x0a0505, speed: 3.65,
+    lamp: 0xff4030, fog: 0x130202, speed: 3.65,
     lock: { type: 'code', code: '8253' },
     goal: 'Dernière porte. Un code à 4 chiffres.',
     writings: ['trouvée ?', 'un deux trois', 'reste cachée'],

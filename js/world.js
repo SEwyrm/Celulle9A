@@ -274,7 +274,7 @@ export function buildLevel(cfg, seed = 1) {
     cyl(frame, m.wax, 0.028, 0.032, 0.17, x, y + 0.115, z, 8);
     const fl = new THREE.SphereGeometry(0.018, 8, 8).scale(1, 2.2, 1).translate(x, y + 0.245, z).applyMatrix4(frame);
     put(m.flame, fl);
-    world.lights.push({ pos: local(frame, x, y + 0.36, z + 0.1), color: 0xff9540, power: 3.2, range: 7, flicker: 1 });
+    world.lights.push({ pos: local(frame, x, y + 0.36, z + 0.1), color: 0xff5a30, power: 3.2, range: 7, flicker: 1 });
   };
   const sideTable = (frame) => {
     box(frame, m.dark, 0.85, 0.06, 0.5, 0, 0.78, 0.32, 0.015);
@@ -434,7 +434,7 @@ export function buildLevel(cfg, seed = 1) {
       g.computeVertexNormals(); g.translate(side * 0.74, 1.68, 0.14).applyMatrix4(f); put(m.curtain, g);
     }
     cyl(f.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.76, 0.14)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)), m.iron, 0.02, 0.02, 2.1, 0, 0, 0, 8);
-    world.lights.push({ pos: local(f, 0, 1.9, 0.9), color: 0x6f8fd0, power: 2.6, range: 7, window: true });
+    world.lights.push({ pos: local(f, 0, 1.9, 0.9), color: 0xc01c24, power: 3, range: 7, window: true });
     world.knocks.push({ pos: local(f, 0, 1.8, 0) });
   }
   const seat = takeFace(([r, c]) => grid[r][c] === '.');
