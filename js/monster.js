@@ -143,13 +143,14 @@ function path(world, from, to) {
 
 export function createBrain(monster) {
   const brain = {
-    state: 'patrol', target: null, lastSeen: null, timer: 0, grace: 9, waypoint: null,
+    state: 'patrol', target: null, lastSeen: null, timer: 0, grace: 9, waypoint: null, music: null,
     reset(world) {
       monster.root.position.copy(world.monsterStart);
       monster.open(false);
       this.state = 'patrol'; this.target = null; this.waypoint = null; this.grace = 9;
     },
-    hear(pos) { if (this.state !== 'chase') { this.state = 'search'; this.lastSeen = pos.clone(); this.timer = 4; } },
+    // la musique couvre les bruits
+    hear(pos) { if (this.state !== 'chase' && !this.music) { this.state = 'search'; this.lastSeen = pos.clone(); this.timer = 4; } },
     update(dt, world, player, speed) {
       const pos = monster.root.position;
       this.grace -= dt;
@@ -158,8 +159,11 @@ export function createBrain(monster) {
       const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(monster.root.quaternion);
       const inView = facing.dot(flatPlayer.clone().sub(pos).normalize()) > 0.2;
       const range = (player.light ? 13 : 7) * (player.sight || 1);
-      const sees = this.grace <= 0 && !player.hidden && dist < range &&
-        (inView || dist < 3.5 || (player.running && dist < 10)) && canSee(world, pos, flatPlayer);
+      // absorbée par la musique, elle ne remarque que ce qui passe tout près
+      const notices = this.state === 'lure'
+        ? dist < 4 && (inView || dist < 1.6)
+        : dist < range && (inView || dist < 3.5 || (player.running && dist < 10));
+      const sees = this.grace <= 0 && !player.hidden && notices && canSee(world, pos, flatPlayer);
       let spotted = false;
       if (sees) {
         spotted = this.state !== 'chase';
@@ -168,9 +172,17 @@ export function createBrain(monster) {
         this.timer -= dt;
         if (this.timer <= 0) { this.state = 'search'; this.timer = 5; }
       }
+      if (this.music && this.state !== 'chase') this.state = 'lure';
 
       let goal, v = speed * 0.45;
       if (this.state === 'chase') { goal = sees ? flatPlayer : this.lastSeen; v = speed; }
+      else if (this.state === 'lure') {
+        goal = this.music; v = speed * 0.75;
+        if (pos.distanceTo(goal) < 0.9) { // penchée sur la boîte
+          monster.root.rotation.y = Math.atan2(goal.x - pos.x, goal.z - pos.z);
+          goal = null;
+        }
+      }
       else if (this.state === 'search') {
         goal = this.lastSeen; v = speed * 0.65;
         if (pos.distanceTo(goal) < 0.4) { this.timer -= dt; goal = null; monster.root.rotation.y += dt * 1.6; }
