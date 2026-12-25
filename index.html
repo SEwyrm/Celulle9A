@@ -44,7 +44,8 @@
   #buttons { position: fixed; z-index: 5; right: max(16px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: none; width: 150px; height: 150px; }
   #buttons button { position: absolute; width: 68px; height: 68px; border-radius: 50%; border: 1px solid #fff4; background: #0007; font-size: .95rem; }
   #bAct { right: 0; bottom: 0; opacity: .4; } #bAct.ready { opacity: 1; border-color: #fff; }
-  #bLight { right: 78px; bottom: 0; } #bBox { right: 78px; bottom: 78px; } #bRun { right: 0; bottom: 78px; } #bRun.held { background: #d9d4ca; color: #111; }
+  #bLight { right: 78px; bottom: 0; } #bBox { right: 78px; bottom: 78px; } #bShoot { right: 0; bottom: 156px; border-color: #c0262c; }
+  #ammo { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 46px); left: max(18px, env(safe-area-inset-left)); font-size: .95rem; opacity: .7; } #bRun { right: 0; bottom: 78px; } #bRun.held { background: #d9d4ca; color: #111; }
   #bPause { position: fixed; z-index: 5; display: none; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 42px; height: 42px; font-size: 1.1rem; letter-spacing: 2px; opacity: .7; }
 
   .screen { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 24px; overflow: auto; }
@@ -84,13 +85,14 @@
 <div id="pad"><div id="ring"><div id="knob"></div></div></div>
 <div id="hud">
   <div id="objective"></div>
+  <div id="ammo"></div>
   <div id="dot"></div>
   <div id="prompt"></div>
   <div id="hint"></div>
   <div id="gauges"><div class="gauge quiet" id="battery"><i></i></div><div class="gauge quiet" id="stamina"><i></i></div></div>
   <div id="banner"><h2 id="bannerTitle"></h2><p id="bannerSub"></p></div>
 </div>
-<div id="buttons"><button id="bRun">courir</button><button id="bLight">lampe</button><button id="bAct">agir</button><button id="bBox">boîte</button></div>
+<div id="buttons"><button id="bRun">courir</button><button id="bLight">lampe</button><button id="bAct">agir</button><button id="bBox">boîte</button><button id="bShoot">tirer</button></div>
 <button id="bPause" aria-label="Pause">II</button>
 
 <div class="screen on" id="menu">
@@ -103,7 +105,7 @@
   </div>
   <p class="small">Mets un casque. Sons et images soudains.
   <span class="keys">
-ZQSD : avancer · Maj : courir · E : agir · F : lampe · R : boîte à musique</span></p>
+ZQSD : avancer · Maj : courir · E : agir · F : lampe · R : boîte à musique · clic ou T : tirer</span></p>
 </div>
 <div class="screen" id="pause">
   <h3>Pause</h3>

@@ -12,6 +12,7 @@ import { audio } from './audio.js';
 import { createWeather } from './weather.js';
 import { createScares } from './scares.js';
 import { createMusicBox } from './musicbox.js';
+import { createGun } from './gun.js';
 
 const $ = (id) => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -46,7 +47,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 60);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-const hemi = new THREE.HemisphereLight(0x55607a, 0x2a1c12, 1.5);
+const hemi = new THREE.HemisphereLight(0x7a3038, 0x2a0806, 1.5);
 scene.add(hemi);
 
 function cookie() {
@@ -58,7 +59,7 @@ function cookie() {
   g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
 }
-const torch = new THREE.SpotLight(0xfff0d8, 55, 24, 0.7, 0.65, 1.3);
+const torch = new THREE.SpotLight(0xffd9cc, 55, 24, 0.7, 0.65, 1.3);
 torch.position.set(0.28, -0.24, 0.1);
 torch.target.position.set(0, -0.05, -5);
 torch.map = cookie();
@@ -89,6 +90,9 @@ const grade = new ShaderPass({
       vec3 c = vec3(texture2D(tDiffuse, vUv - o).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + o).b);
       float l = dot(c, vec3(0.299,0.587,0.114));
       c = mix(vec3(l), c, 0.86 - danger * 0.3);
+      // ombres teintées de sang, rouges plus profonds
+      c *= mix(vec3(1.22, 0.7, 0.68), vec3(1.05, 0.93, 0.9), smoothstep(0.05, 0.7, l));
+      c.r += 0.012 * (1.0 - l);
       c *= 1.0 - smoothstep(0.14, 0.66, d) * (0.6 + danger * 0.2);
       c.r += danger * d * 0.22;
       c += (h(vUv * 900.0 + fract(time)) - 0.5) * (0.035 + danger * 0.03);
@@ -115,6 +119,7 @@ const scares = createScares({
   strike: () => weather.strike(),
 });
 const musicBox = createMusicBox({ scene, audio, brain });
+const gun = createGun({ camera, audio, player, brain, monster, say });
 const CRANK_TIME = 5; // secondes à maintenir pour relancer le courant
 let crank = 0, crankT = 0, actHeld = false;
 
@@ -135,6 +140,7 @@ function load(i) {
   musicBox.take(); world.things.push(musicBox.thing);
   crank = 0; crankT = 0;
   brain.reset(world);
+  gun.reset(world);
   weather.reset(world, i);
   scares.reset(world);
   materials().flame.visible = true;
@@ -246,7 +252,7 @@ function act() {
   if (th.type === 'wardrobe') return player.hidden ? leave() : hide(th);
   if (th.type === 'fuse' || th.type === 'battery') {
     th.done = true; th.obj.visible = false; audio.play('pickup');
-    if (th.type === 'battery') { player.battery = Math.min(100, player.battery + 60); say('La lampe tiendra un peu plus.'); }
+    if (th.type === 'battery') { player.battery = Math.min(100, player.battery + 60); gun.reload(1); say('Des piles, et une balle.'); }
     else {
       fuses++; objective();
       if (fuses === 1) later(0.7, appear);
@@ -310,6 +316,10 @@ function cranking(th, dt) {
   }
   if (crank >= 1) { powered = true; openLock(); shake = 0.25; flicker = 0.8; }
 }
+function shoot() {
+  if (mode !== 'play' || !gun.fire(apparition > 0)) return;
+  shake = Math.max(shake, 0.22); flicker = 0.12;
+}
 function leaveLevel() {
   mode = 'transition'; audio.play('creak1'); later(1.4, () => {
     audio.play('slam', { vol: 0.8 });
@@ -332,7 +342,7 @@ function finish() {
 /* ---------- peurs ---------- */
 function appear() {
   // elle se tient un instant au bout du couloir, puis disparaît
-  if (mode !== 'play' || brain.state === 'chase' || brain.music || player.hidden) return;
+  if (mode !== 'play' || brain.dead || brain.state === 'chase' || brain.music || player.hidden) return;
   const fw = forward();
   let spot = null;
   for (const [r, c] of world.open) {
@@ -375,6 +385,7 @@ function caught() {
   monster.root.rotation.y = player.yaw;
   player.pitch = 0.03; fade = 0;
   monster.open(true);
+  monster.legs.forEach((l) => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
   monster.head.rotation.z = 0.22;
   monster.arms.forEach((a) => { a.rotation.x = -1.6; });
   monster.body.rotation.set(0.12, 0, 0);
@@ -405,6 +416,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF') toggleLight();
   if (e.code === 'KeyE') act();
   if (e.code === 'KeyR') useBox();
+  if (e.code === 'KeyT') shoot();
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -421,6 +433,7 @@ function turn(dx, dy, k) {
   player.pitch = THREE.MathUtils.clamp(player.pitch - dy * k, -1.1, 1.1);
 }
 addEventListener('mousemove', (e) => { if (document.pointerLockElement || e.buttons === 1) turn(e.movementX, e.movementY, 0.0022 * settings.look / 100); });
+addEventListener('mousedown', (e) => { if (document.pointerLockElement && e.button === 0) shoot(); });
 renderer.domElement.addEventListener('click', () => { if (mode === 'play' && !document.pointerLockElement) lock(); });
 
 const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 }, looker = { id: null, x: 0, y: 0 };
@@ -450,7 +463,7 @@ const release = (e) => {
 pad.addEventListener('pointerup', release); pad.addEventListener('pointercancel', release);
 let runHeld = false;
 const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
-tap('bAct', () => { actHeld = true; act(); }); tap('bLight', toggleLight); tap('bPause', pause); tap('bBox', useBox);
+tap('bAct', () => { actHeld = true; act(); }); tap('bLight', toggleLight); tap('bPause', pause); tap('bBox', useBox); tap('bShoot', shoot);
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('bAct').addEventListener(type, () => { actHeld = false; });
 tap('bRun', () => { runHeld = !runHeld; $('bRun').classList.toggle('held', runHeld); });
 
@@ -540,12 +553,20 @@ function update(dt) {
   } else {
     const r = brain.update(dt, world, player, LEVELS[level].speed * DIFF[settings.diff].speed);
     dist = r.dist;
-    brain.animate(clock);
+    brain.animate(clock, dt);
+    if (brain.step) { // ses pas, lourds, qu'on entend approcher
+      const at = { x: monster.root.position.x, y: 0.2, z: monster.root.position.z };
+      audio.play('stomp', { at, vol: brain.state === 'chase' ? 2.2 : 1.4, rate: 0.75 + Math.random() * 0.12 });
+      audio.play(`step${Math.floor(Math.random() * 4)}`, { at, vol: 1.4, rate: 0.6 });
+    }
     if (r.spotted) { audio.play('growl', { vol: 1.4, at: monster.root.position }); flicker = 0.7; }
-    if (!player.hidden && brain.grace <= 0 && dist < 0.85 && canSee(world, monster.root.position, player.pos)) caught();
+    if (!player.hidden && !brain.dead && brain.grace <= 0 && dist < 0.85 && canSee(world, monster.root.position, player.pos)) caught();
   }
   if (mode !== 'play') return;
 
+  gun.update(dt);
+  $('bShoot').textContent = `tirer ${gun.ammo}`;
+  $('ammo').textContent = `Balles : ${gun.ammo}`;
   if (musicBox.update(dt)) say('La musique s\'est arrêtée.');
 
   /* ambiance */
@@ -591,6 +612,7 @@ function render(dt) {
   flicker = Math.max(0, flicker - dt);
   const low = player.battery < 18 && Math.random() > 0.9;
   torch.visible = true;
+  gun.render(dt, !player.hidden && mode !== 'caught' && mode !== 'menu');
   // comme l'œil, la lampe s'adapte : moins forte quand on est collé à un mur
   let ahead = 0.4;
   while (ahead < 5 && !collides(player.pos.x - Math.sin(player.yaw) * ahead, player.pos.z - Math.cos(player.yaw) * ahead, 0.05)) ahead += 0.2;
@@ -623,7 +645,7 @@ function render(dt) {
   renderer.toneMappingExposure = (player.hidden ? 3 : 1.4) * bright; // l'œil s'habitue au noir de l'armoire
   hemi.intensity = (scares.blackout ? 0.12 : 1.5 * bright) + weather.flash * 5;
   materials().flame.visible = !scares.blackout;
-  world.night.color.setRGB(1.5, 1.6, 1.9).multiplyScalar(1 + weather.flash * 4);
+  world.night.color.setRGB(2.1, 0.55, 0.5).multiplyScalar(1 + weather.flash * 4);
   composer.render();
 }
 
@@ -659,5 +681,5 @@ if (save.level > 0) $('continue').hidden = false;
 requestAnimationFrame(frame);
 
 if (new URLSearchParams(location.search).has('debug')) {
-  window.game = { musicBox, useBox, audio, scares, weather, settings, player, brain, monster, get world() { return world; }, get mode() { return mode; }, load, act, appear, caught, press, renderer, update };
+  window.game = { gun, shoot, musicBox, useBox, audio, scares, weather, settings, player, brain, monster, get world() { return world; }, get mode() { return mode; }, load, act, appear, caught, press, renderer, update };
 }
