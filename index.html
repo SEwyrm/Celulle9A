@@ -58,6 +58,14 @@
   [hidden] { display: none !important; }
   #menu { background: linear-gradient(90deg, #000e, #0009 55%, #0005); align-items: flex-start; text-align: left; padding-left: max(8vw, 28px); }
   #pause, #end, #note, #keypad { background: #000c; }
+  #settings { background: #000e; }
+  .row { display: flex; flex-wrap: wrap; column-gap: 28px; align-items: baseline; }
+  .sliders { display: grid; grid-template-columns: auto auto; gap: 14px 18px; align-items: center; text-align: right; }
+  .sliders input { margin: 0; width: min(220px, 44vw); touch-action: pan-x; }
+  #diffs { margin-top: 22px; column-gap: 10px; justify-content: center; }
+  #diffs button { padding: 7px 16px; border: 1px solid #fff3; border-radius: 20px; font-size: 1.05rem; }
+  #diffs button.chosen { background: #d9d4ca; color: #111; border-color: #d9d4ca; }
+  #settings p { margin-top: 10px; min-height: 1.6em; }
   #end { background: #000f; animation: in .8s; } @keyframes in { from { opacity: 0; } }
   #paper { width: min(440px, 92vw); max-height: 70vh; overflow: auto; padding: 34px 30px; background: #d9cfb6; color: #2b2119; font: 500 1.6rem/1.35 'Caveat', cursive;
     text-align: left; white-space: pre-line; transform: rotate(-1deg); box-shadow: 0 20px 60px #000, inset 0 0 60px #7a5a2c55; }
@@ -88,17 +96,32 @@
 <div class="screen on" id="menu">
   <h1>Cache-cache</h1>
   <p>La pluie, une porte ouverte, une maison vide.<br>Puis la porte s'est refermée.</p>
-  <button class="link" id="start" disabled>Chargement…</button>
-  <button class="link" id="continue" hidden>Reprendre où j'en étais</button>
+  <div class="row">
+    <button class="link" id="start" disabled>Chargement…</button>
+    <button class="link" id="continue" hidden>Reprendre où j'en étais</button>
+    <button class="link" id="openSettings">Réglages</button>
+  </div>
   <p class="small">Mets un casque. Sons et images soudains.
   <span class="keys">
 ZQSD : avancer · Maj : courir · E : agir · F : lampe</span></p>
 </div>
 <div class="screen" id="pause">
   <h3>Pause</h3>
-  <label class="small">Volume<br><input type="range" id="volume" min="0" max="100" value="85"></label>
   <button class="link" id="resume">Reprendre</button>
+  <button class="link" id="pauseSettings">Réglages</button>
   <button class="link" id="restart">Recommencer l'étage</button>
+</div>
+<div class="screen" id="settings">
+  <div class="sliders">
+    <label for="volume">Volume</label><input type="range" id="volume" min="0" max="100">
+    <label for="light">Luminosité</label><input type="range" id="light" min="70" max="200">
+    <label for="look">Sensibilité de la vue</label><input type="range" id="look" min="40" max="220">
+  </div>
+  <div class="row" id="diffs">
+    <button data-diff="facile">Facile</button><button data-diff="normal">Normal</button><button data-diff="difficile">Difficile</button>
+  </div>
+  <p class="small" id="diffText"></p>
+  <button class="link" id="closeSettings">Retour</button>
 </div>
 <div class="screen" id="note"><div id="paper"></div><button class="link" id="closeNote">Reposer</button></div>
 <div class="screen" id="keypad">

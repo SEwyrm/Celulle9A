@@ -1,7 +1,7 @@
 // Bande son : musique en boucles et bruits placés dans l'espace.
 const NAMES = ['amb', 'tension', 'chase', 'step0', 'step1', 'step2', 'step3', 'creak0', 'creak1', 'creak2', 'knock', 'slam',
-  'girl0', 'girl1', 'girl2', 'whisper0', 'whisper1', 'scream', 'breath', 'heart', 'pickup', 'click', 'unlock', 'paper', 'growl'];
-const LOOP = 48;
+  'girl0', 'girl1', 'girl2', 'whisper0', 'whisper1', 'scream', 'breath', 'heart', 'pickup', 'click', 'unlock', 'paper', 'growl',
+  'rain', 'thunder0', 'thunder1', 'stomp'];
 
 const files = Object.fromEntries(NAMES.map((n) => [n,
   fetch(new URL(`../assets/audio/${n}.mp3`, import.meta.url)).then((r) => r.arrayBuffer()).catch(() => null)]));
@@ -26,12 +26,13 @@ export const audio = {
       const data = await files[n];
       if (data) buffers[n] = await ctx.decodeAudioData(data).catch(() => null);
     }));
-    for (const [name, vol] of [['amb', 0.5], ['tension', 0], ['chase', 0], ['breath', 0]]) {
+    // nom, volume, durée de la boucle (0 = fichier entier)
+    for (const [name, vol, loop] of [['amb', 0.5, 48], ['tension', 0, 48], ['chase', 0, 48], ['breath', 0, 0], ['rain', 0.2, 16]]) {
       if (!buffers[name]) continue;
       const src = ctx.createBufferSource(), gain = ctx.createGain();
       src.buffer = buffers[name]; src.loop = true;
-      const offset = name === 'breath' ? 0 : 1;
-      if (offset) { src.loopStart = 1; src.loopEnd = 1 + LOOP; }
+      const offset = loop ? 1 : 0;
+      if (loop) { src.loopStart = 1; src.loopEnd = 1 + loop; }
       gain.gain.value = vol;
       src.connect(gain); gain.connect(master); src.start(0, offset);
       layers[name] = gain;

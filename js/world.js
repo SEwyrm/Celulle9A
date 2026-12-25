@@ -43,6 +43,7 @@ export function materials() {
     brass: std({ color: 0x8d7440, metalness: 0.85, roughness: 0.38 }),
     iron: std({ color: 0x26262a, metalness: 0.8, roughness: 0.55 }),
     black: std({ color: 0x050404, roughness: 1 }),
+    void: new THREE.MeshBasicMaterial({ color: 0x000000 }),
     wax: std({ color: 0xcfc2a0, roughness: 0.6, emissive: 0x2a1c08 }),
     flame: new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.6, 0.8) }),
     porcelain: std({ color: 0xd9d3c4, roughness: 0.25 }),
@@ -130,6 +131,20 @@ const clockTex = () => canvas(256, 256, (g) => {
   hand(40 / 60, 82, 5);
 });
 
+// gouttes qui coulent sur les vitres
+const rainTex = () => {
+  const t = canvas(128, 256, (g) => {
+    for (let i = 0; i < 130; i++) {
+      const x = Math.random() * 128, y = Math.random() * 256, l = 6 + Math.random() * 26;
+      const gr = g.createLinearGradient(0, y, 0, y + l);
+      gr.addColorStop(0, 'rgba(190,210,240,0)'); gr.addColorStop(1, `rgba(200,220,250,${0.25 + Math.random() * 0.5})`);
+      g.fillStyle = gr; g.fillRect(x, y, 1.2, l);
+    }
+  });
+  t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
 /* ---------- construction ---------- */
 export function buildLevel(cfg, seed = 1) {
   const m = materials();
@@ -145,6 +160,7 @@ export function buildLevel(cfg, seed = 1) {
   const world = {
     group, grid, rows, cols, at, center, cellOf,
     colliders: [], things: [], wardrobes: [], lights: [], knocks: [], open: [],
+    windows: [], doors: [], chair: null, rain: null, night: null,
     start: null, monsterStart: null, exit: null,
   };
   const buckets = new Map();
@@ -401,10 +417,15 @@ export function buildLevel(cfg, seed = 1) {
   const isOuter = ([r, c, d]) => { const y = r + d[1], x = c + d[0]; return y <= 0 || x <= 0 || y >= rows - 1 || x >= cols - 1; };
   const takeFace = (pred = () => true) => { const i = faces.findIndex(pred); return i < 0 ? null : faces.splice(i, 1)[0]; };
   const night = ownMat(new THREE.MeshBasicMaterial({ map: nightTex(), color: new THREE.Color(1.5, 1.6, 1.9) }));
+  const streaks = rainTex();
+  const glass = ownMat(new THREE.MeshBasicMaterial({ map: streaks, transparent: true, depthWrite: false, opacity: 0.6 }));
+  world.rain = streaks; world.night = night;
   for (let i = 0; i < 5; i++) {
     const face = takeFace(isOuter); if (!face) break;
     const f = wallFrame(...face);
     plane(f, night, 1.0, 1.5, 0, 1.85, 0.015);
+    plane(f, glass, 1.0, 1.5, 0, 1.85, 0.023);
+    world.windows.push({ pos: local(f, 0, 1.85, 0.3), figure: local(f, 0, 1.78, 0.019), yaw: Math.atan2(-face[2][0], -face[2][1]), normal: new THREE.Vector3(-face[2][0], 0, -face[2][1]) });
     for (const x of [-0.53, 0, 0.53]) box(f, m.dark, x ? 0.09 : 0.04, 1.62, 0.07, x, 1.85, 0.045);
     for (const y of [1.08, 1.85, 2.62]) box(f, m.dark, 1.16, y === 1.85 ? 0.04 : 0.09, 0.09, 0, y, 0.05);
     for (const side of [-1, 1]) {
@@ -413,9 +434,11 @@ export function buildLevel(cfg, seed = 1) {
       g.computeVertexNormals(); g.translate(side * 0.74, 1.68, 0.14).applyMatrix4(f); put(m.curtain, g);
     }
     cyl(f.clone().multiply(new THREE.Matrix4().makeTranslation(0, 2.76, 0.14)).multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 2)), m.iron, 0.02, 0.02, 2.1, 0, 0, 0, 8);
-    world.lights.push({ pos: local(f, 0, 1.9, 0.9), color: 0x6f8fd0, power: 2.6, range: 7 });
+    world.lights.push({ pos: local(f, 0, 1.9, 0.9), color: 0x6f8fd0, power: 2.6, range: 7, window: true });
     world.knocks.push({ pos: local(f, 0, 1.8, 0) });
   }
+  const seat = takeFace(([r, c]) => grid[r][c] === '.');
+  if (seat) buildChair(wallFrame(...seat));
   cfg.writings.forEach((text) => {
     const face = takeFace(); if (!face) return;
     plane(wallFrame(...face), ownMat(decal(writingTex(text))), 2.7, 0.68, 0, 1.85, 0.02, rnd() * 0.12 - 0.06);
@@ -434,12 +457,48 @@ export function buildLevel(cfg, seed = 1) {
   for (let i = 0; i < 3; i++) {
     const face = takeFace(); if (!face) break;
     const f = wallFrame(...face);
-    box(f, m.dark, 1.3, 2.45, 0.05, 0, 1.22, 0.025);
-    const leaf = mesh(new RoundedBoxGeometry(1.05, 2.3, 0.07, 1, 0.01), m.dark);
-    leaf.applyMatrix4(f.clone().multiply(new THREE.Matrix4().makeTranslation(0, 1.16, 0.075)));
-    for (const [y, h] of [[0.65, 0.75], [1.72, 0.9]]) box(f, m.plank, 0.7, h, 0.03, 0, y, 0.12);
-    box(f, m.brass, 0.07, 0.07, 0.08, 0.38, 1.1, 0.15, 0.03);
-    world.knocks.push({ pos: local(f, 0, 1.4, 0), shake: leaf });
+    plane(f, m.void, 1.08, 2.32, 0, 1.16, 0.07);
+    for (const x of [-0.6, 0.6]) box(f, m.dark, 0.12, 2.42, 0.15, x, 1.21, 0.075);
+    box(f, m.dark, 1.32, 0.12, 0.15, 0, 2.38, 0.075);
+    const hinge = new THREE.Group(); hinge.applyMatrix4(f); group.add(hinge);
+    const pivot = new THREE.Group(); pivot.position.set(-0.53, 0, 0.115); hinge.add(pivot);
+    const part = (w, h, d, x, y, z, mat) => {
+      const geo = new RoundedBoxGeometry(w, h, d, 1, 0.01), uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 1.2, uv.getY(k) * h / 1.2);
+      mesh(geo, mat, pivot).position.set(x, y, z);
+    };
+    part(1.05, 2.3, 0.07, 0.53, 1.16, 0, m.dark);
+    for (const [y, h] of [[0.65, 0.75], [1.72, 0.9]]) part(0.7, h, 0.03, 0.53, y, 0.045, m.plank);
+    part(0.07, 0.07, 0.08, 0.92, 1.1, 0.08, m.brass);
+    const pos = local(f, 0, 1.4, 0.15);
+    world.doors.push({ pos, pivot, normal: new THREE.Vector3(-face[2][0], 0, -face[2][1]) });
+    world.knocks.push({ pos, shake: pivot });
+  }
+
+  function buildChair(f) {
+    const hinge = new THREE.Group(); hinge.applyMatrix4(f); group.add(hinge);
+    const base = new THREE.Group(); base.position.set(0, 0, 0.75); hinge.add(base);
+    const chair = new THREE.Group(); base.add(chair);
+    const part = (geo, x, y, z, mat = m.dark, rx = 0) => { const o = mesh(geo, mat, chair); o.position.set(x, y, z); o.rotation.x = rx; return o; };
+    const bar = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    for (const x of [-0.27, 0.27]) {
+      const arc = 0.9, R = 1.1;
+      part(new THREE.TorusGeometry(R, 0.025, 6, 24, arc).rotateZ(-Math.PI / 2 - arc / 2).translate(0, R, 0).rotateY(Math.PI / 2), x, 0.025, 0);
+      part(bar(0.045, 0.42, 0.045), x, 0.27, 0.2);
+      part(bar(0.045, 1.2, 0.045), x, 0.66, -0.25, m.dark, -0.14);
+      part(bar(0.07, 0.035, 0.52), x, 0.69, -0.02);
+      part(bar(0.035, 0.22, 0.035), x, 0.57, 0.2);
+    }
+    part(bar(0.6, 0.05, 0.52), 0, 0.46, 0);
+    part(bar(0.6, 0.12, 0.035), 0, 1.2, -0.325, m.dark, -0.14);
+    for (const x of [-0.13, 0, 0.13]) part(bar(0.06, 0.68, 0.02), x, 0.83, -0.275, m.dark, -0.14);
+    // une poupée de chiffon, assise
+    part(new THREE.ConeGeometry(0.13, 0.3, 12), 0.02, 0.63, -0.1, m.curtain);
+    part(new THREE.SphereGeometry(0.085, 16, 12), 0.02, 0.84, -0.09, m.fabric).rotation.z = 0.35;
+    for (const x of [-0.012, 0.052]) part(new THREE.SphereGeometry(0.011, 8, 8), x, 0.855, -0.01, m.black);
+    for (const x of [-0.06, 0.09]) part(bar(0.045, 0.045, 0.2), x, 0.505, 0.06, m.fabric);
+    solid(f, 0.8, 1.15);
+    world.chair = { group: chair, pos: local(f, 0, 0.9, 0.75) };
   }
 
   for (const [mat, list] of buckets) {
