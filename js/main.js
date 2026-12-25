@@ -11,7 +11,6 @@ import { createMonster, createBrain, canSee } from './monster.js';
 import { audio } from './audio.js';
 import { createWeather } from './weather.js';
 import { createScares } from './scares.js';
-import { createMusicBox } from './musicbox.js';
 import { createGun } from './gun.js';
 
 const $ = (id) => document.getElementById(id);
@@ -118,10 +117,7 @@ const scares = createScares({
   shake: (v) => { shake = Math.max(shake, v); },
   strike: () => weather.strike(),
 });
-const musicBox = createMusicBox({ scene, audio, brain });
 const gun = createGun({ camera, audio, player, brain, monster, say });
-const CRANK_TIME = 5; // secondes à maintenir pour relancer le courant
-let crank = 0, crankT = 0, actHeld = false;
 
 function load(i) {
   if (world) { scene.remove(world.group); world.dispose(); }
@@ -137,8 +133,6 @@ function load(i) {
   fuses = 0; powered = false; unlocked = false; shake = 0; apparition = 0;
   timers = { girl: 9, knock: 20, creak: 5, whisper: 33 };
   seen = new Set(); tasks = [];
-  musicBox.take(); world.things.push(musicBox.thing);
-  crank = 0; crankT = 0;
   brain.reset(world);
   gun.reset(world);
   weather.reset(world, i);
@@ -163,7 +157,7 @@ function say(text) {
 function objective() {
   const cfg = LEVELS[level];
   let t = cfg.goal;
-  if (cfg.lock.type === 'fuses') t = powered ? 'Le courant est revenu. Ouvre la porte.' : fuses >= 2 ? 'Relance le courant au boîtier, près de la porte.' : `Le courant est coupé. Fusibles : ${fuses} / 2`;
+  if (cfg.lock.type === 'fuses') t = powered ? 'Le courant est revenu. Ouvre la porte.' : fuses >= 2 ? 'Remets les fusibles dans le boîtier, près de la porte.' : `Le courant est coupé. Fusibles : ${fuses} / 2`;
   else if (unlocked) t = 'Le cadenas est ouvert. Sors.';
   $('objective').textContent = t;
 }
@@ -178,7 +172,7 @@ function lock() {
 }
 function unlockPointer() { if (document.pointerLockElement) document.exitPointerLock(); }
 function play() {
-  mode = 'play'; screen(null); audio.resume(); lock(); keys.clear(); actHeld = false;
+  mode = 'play'; screen(null); audio.resume(); lock(); keys.clear();
 }
 function pause() {
   if (mode !== 'play') return;
@@ -241,8 +235,8 @@ function label(th) {
   if (player.hidden) return 'Sortir';
   return {
     wardrobe: 'Se cacher', fuse: 'Prendre le fusible', battery: 'Prendre les piles', note: 'Lire', drawing: 'Regarder le dessin',
-    clock: "Regarder l'horloge", door: 'Ouvrir la porte', box: 'Reprendre la boîte',
-    panel: unlocked ? '' : lockType === 'code' ? 'Taper le code' : fuses >= 2 ? (crank > 0 ? `Maintenir · courant ${Math.floor(crank * 100)} %` : 'Maintenir pour relancer le courant') : `Boîtier : il manque ${2 - fuses} fusible${fuses === 1 ? '' : 's'}`,
+    clock: "Regarder l'horloge", door: 'Ouvrir la porte',
+    panel: unlocked ? '' : lockType === 'code' ? 'Taper le code' : fuses >= 2 ? 'Remettre les fusibles' : `Boîtier : il manque ${2 - fuses} fusible${fuses === 1 ? '' : 's'}`,
   }[th.type];
 }
 function act() {
@@ -258,8 +252,7 @@ function act() {
       if (fuses === 1) later(0.7, appear);
       if (fuses === 2) { audio.play('slam', { vol: 0.9, at: world.monsterStart }); brain.hear(player.pos); }
     }
-  } else if (th.type === 'box') useBox();
-  else if (th.type === 'note') {
+  } else if (th.type === 'note') {
     read(th.text);
     if (!seen.has('note')) { seen.add('note'); later(0.9, () => knock(true)); }
   } else if (th.type === 'drawing') read('', th.canvas);
@@ -270,7 +263,7 @@ function act() {
   } else if (th.type === 'panel') {
     if (unlocked) return;
     if (LEVELS[level].lock.type === 'code') keypad();
-    else if (fuses >= 2) say('Le courant met du temps à revenir, et ça fait du bruit.');
+    else if (fuses >= 2) { powered = true; openLock(); shake = 0.25; flicker = 0.8; }
     else { audio.play('click'); say(label(th)); }
   } else if (th.type === 'door' && unlocked) leaveLevel();
 }
@@ -292,30 +285,6 @@ function toggleLight() {
   if (mode !== 'play' || (!player.light && player.battery <= 0)) return;
   player.light = !player.light; audio.play('click');
 }
-// pose la boîte devant soi, ou la reprend si elle est à portée
-function useBox() {
-  if (mode !== 'play' || player.hidden) return;
-  if (musicBox.placed) {
-    if (Math.hypot(musicBox.thing.pos.x - player.pos.x, musicBox.thing.pos.z - player.pos.z) > 2.4) { say('La boîte est restée là où tu l\'as posée.'); return; }
-    musicBox.take(); audio.play('pickup');
-    return;
-  }
-  const fw = forward(), spot = player.pos.clone().addScaledVector(fw, 0.8);
-  musicBox.place(collides(spot.x, spot.z, 0.2) ? player.pos : spot, player.yaw);
-  say('La clé tourne. Éloigne-toi.');
-}
-// le courant revient tant qu'on maintient « agir » devant le boîtier
-function cranking(th, dt) {
-  if (powered || fuses < 2 || th?.type !== 'panel' || !(actHeld || keys.has('KeyE'))) { crankT = 0; return; }
-  crank = Math.min(1, crank + dt / CRANK_TIME);
-  if ((crankT -= dt) <= 0) {
-    crankT = 0.8;
-    audio.play('click', { vol: 1.4, rate: 0.45, at: world.exit.pos });
-    audio.play('creak1', { vol: 0.7, rate: 1.5, at: world.exit.pos });
-    brain.hear(world.exit.front);
-  }
-  if (crank >= 1) { powered = true; openLock(); shake = 0.25; flicker = 0.8; }
-}
 function shoot() {
   if (mode !== 'play' || !gun.fire(apparition > 0)) return;
   shake = Math.max(shake, 0.22); flicker = 0.12;
@@ -328,7 +297,7 @@ function leaveLevel() {
   });
 }
 function finish() {
-  mode = 'end'; save.level = 0; unlockPointer(); closet(false); musicBox.silence();
+  mode = 'end'; save.level = 0; unlockPointer(); closet(false);
   for (const n of ['tension', 'chase', 'breath']) audio.layer(n, 0);
   audio.layer('rain', 0.05, 2); // la pluie s'arrête
   scares.stop();
@@ -342,7 +311,7 @@ function finish() {
 /* ---------- peurs ---------- */
 function appear() {
   // elle se tient un instant au bout du couloir, puis disparaît
-  if (mode !== 'play' || brain.dead || brain.state === 'chase' || brain.music || player.hidden) return;
+  if (mode !== 'play' || brain.dead || brain.state === 'chase' || player.hidden) return;
   const fw = forward();
   let spot = null;
   for (const [r, c] of world.open) {
@@ -377,17 +346,21 @@ function caught() {
   if (mode !== 'play' && mode !== 'keypad') return;
   mode = 'caught'; screen(null); unlockPointer();
   if (player.hidden) leave();
-  scares.stop(); musicBox.silence();
+  scares.stop();
   player.light = true; torch.visible = true;
+  // on se tourne vers elle, ou vers un côté dégagé pour que sa gueule ne soit pas dans un mur
+  const room = (yaw) => { let d = 0.2; while (d < 1.8 && !collides(player.pos.x - Math.sin(yaw) * d, player.pos.z - Math.cos(yaw) * d, 0.05)) d += 0.1; return d; };
+  const toward = Math.atan2(player.pos.x - monster.root.position.x, player.pos.z - monster.root.position.z);
+  player.yaw = [0, 1, -1, 2, -2, 3, -3, 4].map((i) => toward + i * Math.PI / 4).find((y) => room(y) >= 1.7) ?? toward;
   const fw = forward();
   monster.root.visible = true;
-  monster.root.position.set(player.pos.x + fw.x * 0.95, -0.36, player.pos.z + fw.z * 0.95);
+  monster.root.position.set(player.pos.x + fw.x * 1.7, 0, player.pos.z + fw.z * 1.7);
   monster.root.rotation.y = player.yaw;
   player.pitch = 0.03; fade = 0;
   monster.open(true);
   monster.legs.forEach((l) => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
   monster.head.rotation.z = 0.22;
-  monster.arms.forEach((a) => { a.rotation.x = -1.6; });
+  monster.arms.forEach((a) => { a.rotation.x = -0.75; });
   monster.body.rotation.set(0.12, 0, 0);
   audio.play('scream', { vol: 1.3 });
   for (const n of ['tension', 'chase', 'breath']) audio.layer(n, 0, 0.1);
@@ -415,7 +388,6 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'KeyF') toggleLight();
   if (e.code === 'KeyE') act();
-  if (e.code === 'KeyR') useBox();
   if (e.code === 'KeyT') shoot();
   if (e.code === 'Escape' || e.code === 'KeyP') pause();
 });
@@ -463,8 +435,7 @@ const release = (e) => {
 pad.addEventListener('pointerup', release); pad.addEventListener('pointercancel', release);
 let runHeld = false;
 const tap = (id, fn) => $(id).addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); });
-tap('bAct', () => { actHeld = true; act(); }); tap('bLight', toggleLight); tap('bPause', pause); tap('bBox', useBox); tap('bShoot', shoot);
-for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) $('bAct').addEventListener(type, () => { actHeld = false; });
+tap('bAct', act); tap('bLight', toggleLight); tap('bPause', pause); tap('bShoot', shoot);
 tap('bRun', () => { runHeld = !runHeld; $('bRun').classList.toggle('held', runHeld); });
 
 $('start').onclick = () => begin(0);
@@ -567,20 +538,19 @@ function update(dt) {
   gun.update(dt);
   $('bShoot').textContent = `tirer ${gun.ammo}`;
   $('ammo').textContent = `Balles : ${gun.ammo}`;
-  if (musicBox.update(dt)) say('La musique s\'est arrêtée.');
 
   /* ambiance */
   const chasing = brain.state === 'chase';
   weather.update(dt, player.pos);
-  scares.update(dt, !chasing && !brain.music && !player.hidden && apparition <= 0 && dist > 6);
+  scares.update(dt, !chasing && !player.hidden && apparition <= 0 && dist > 6);
   const danger = THREE.MathUtils.clamp(1 - (dist - 2) / 10, 0, 1);
   audio.layer('tension', danger * 0.75);
   audio.layer('chase', chasing ? 0.8 : 0, chasing ? 0.15 : 1.2);
   beatT -= dt;
   if (danger > 0.25 && beatT <= 0) { audio.play('heart', { vol: 0.3 + danger }); beatT = 1.15 - danger * 0.7; }
   grade.uniforms.danger.value += (Math.max(danger * 0.7, chasing ? 0.9 : 0) - grade.uniforms.danger.value) * Math.min(1, dt * 3);
-  if ((timers.girl -= dt) <= 0) { timers.girl = 15; if (!chasing && !brain.music && !scares.busy) girl(); }
-  if ((timers.knock -= dt) <= 0) { timers.knock = 25; if (!chasing && !brain.music && !scares.busy) knock(); }
+  if ((timers.girl -= dt) <= 0) { timers.girl = 15; if (!chasing && !scares.busy) girl(); }
+  if ((timers.knock -= dt) <= 0) { timers.knock = 25; if (!chasing && !scares.busy) knock(); }
   if ((timers.creak -= dt) <= 0) {
     timers.creak = 6 + Math.random() * 7;
     audio.play(`creak${Math.floor(Math.random() * 3)}`, { vol: 0.5, at: { x: player.pos.x + Math.random() * 12 - 6, y: 3, z: player.pos.z + Math.random() * 12 - 6 } });
@@ -591,8 +561,6 @@ function update(dt) {
     if (r >= world.rows / 2) { seen.add('deep'); flicker = 1.4; later(0.8, appear); }
   }
 
-  cranking(aimed(), dt);
-  $('bBox').textContent = musicBox.placed ? 'reprendre' : 'boîte';
   const th = aimed(), text = label(th);
   $('prompt').textContent = text ? (touch ? text : `E · ${text}`) : '';
   $('bAct').classList.toggle('ready', !!th);
@@ -681,5 +649,5 @@ if (save.level > 0) $('continue').hidden = false;
 requestAnimationFrame(frame);
 
 if (new URLSearchParams(location.search).has('debug')) {
-  window.game = { gun, shoot, musicBox, useBox, audio, scares, weather, settings, player, brain, monster, get world() { return world; }, get mode() { return mode; }, load, act, appear, caught, press, renderer, update };
+  window.game = { gun, shoot, audio, scares, weather, settings, player, brain, monster, get world() { return world; }, get mode() { return mode; }, load, act, appear, caught, press, renderer, update };
 }

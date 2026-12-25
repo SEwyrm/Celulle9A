@@ -2,107 +2,130 @@
 import * as THREE from 'three';
 import { CELL } from './world.js';
 
-// tablier sale, coulures sombres, bas déchiré
-function apronTex() {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 384;
+// chair à vif : muscles, veines et plaques sombres
+function fleshTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
-  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = '#4b423a';
-  g.beginPath(); g.moveTo(30, 0); g.lineTo(98, 0); g.lineTo(122, 340);
-  for (let x = 122; x >= 6; x -= 12) g.lineTo(x, 340 + rnd() * 44);
-  g.closePath(); g.fill();
-  g.globalCompositeOperation = 'source-atop';
-  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(15,8,5,${rnd() * 0.3})`; g.fillRect(rnd() * 128, rnd() * 384, 2 + rnd() * 9, 2 + rnd() * 9); }
-  for (let i = 0; i < 26; i++) { // éclaboussures et coulures
-    const x = 25 + rnd() * 75, y = 40 + rnd() * 200;
-    g.fillStyle = `rgba(${55 + rnd() * 30},0,2,${0.45 + rnd() * 0.4})`;
-    g.beginPath(); g.ellipse(x, y, 2 + rnd() * 14, 2 + rnd() * 11, rnd() * 3, 0, 7); g.fill();
-    g.fillRect(x, y, 1 + rnd() * 3, 20 + rnd() * 110);
+  let s = 23; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#5a1c18'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = [`rgba(20,3,3,${rnd() * 0.45})`, `rgba(140,48,36,${rnd() * 0.3})`, `rgba(165,120,100,${rnd() * 0.12})`][i % 3];
+    g.beginPath(); g.ellipse(rnd() * 512, rnd() * 512, 3 + rnd() * 9, 8 + rnd() * 30, rnd() * 0.6 - 0.3, 0, 7); g.fill();
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  for (let i = 0; i < 60; i++) { // veines
+    let x = rnd() * 512, y = rnd() * 512;
+    g.strokeStyle = `rgba(20,4,14,${0.4 + rnd() * 0.4})`; g.lineWidth = 1 + rnd() * 3; g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 7; k++) g.lineTo(x += rnd() * 40 - 20, y += rnd() * 36 - 8);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 
-// La rôdeuse : un sac sur la tête, un tablier taché, de longues jambes.
+// La Bête : énorme, écorchée, sans visage, une gueule pleine de crocs.
 export function createMonster() {
   const root = new THREE.Group(), body = new THREE.Group(), upper = new THREE.Group();
   root.add(body);
-  upper.position.y = 1.0; upper.rotation.x = 0.16; body.add(upper); // dos voûté
+  upper.position.y = 0.95; upper.rotation.x = 0.3; body.add(upper);
   const std = (o) => new THREE.MeshStandardMaterial(o);
-  const skin = std({ color: 0x66544e, roughness: 0.55 });
-  const rags = std({ color: 0x241c19, roughness: 0.95, side: THREE.DoubleSide });
-  const apron = std({ map: apronTex(), roughness: 0.7, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
-  const sack = std({ color: 0x4a3a28, roughness: 1 });
-  const rope = std({ color: 0x241708, roughness: 1 });
-  const blood = std({ color: 0x4a0305, roughness: 0.25, emissive: 0x1a0000 });
-  const black = std({ color: 0x050303, roughness: 1 });
-  const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.12, 0.08) });
+  const map = fleshTex();
+  const flesh = std({ map, bumpMap: map, bumpScale: 3, roughness: 0.38 });
+  const hide = std({ map, bumpMap: map, bumpScale: 4, color: 0x6a5656, roughness: 0.6 });
+  const bone = std({ color: 0xb9a582, roughness: 0.45 });
+  const maw = std({ color: 0x120000, roughness: 0.2 });
+  const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 0.15) });
   const add = (geo, mat, parent, x = 0, y = 0, z = 0) => {
     const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o;
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  // boule de muscle irrégulière
+  const lump = (rx, ry, rz, mat, parent, x, y, z) => {
+    const geo = new THREE.SphereGeometry(1, 28, 20), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i), b = p.getY(i), c = p.getZ(i);
+      const f = 1 + Math.sin(a * 7 + b * 4) * 0.08 + Math.sin(b * 9 + c * 6) * 0.07;
+      p.setXYZ(i, a * rx * f, b * ry * f, c * rz * f);
+    }
+    geo.computeVertexNormals();
+    return add(geo, mat, parent, x, y, z);
+  };
+  const spike = (parent, from, dir, len, r, mat = bone) => {
+    const o = add(new THREE.ConeGeometry(r, len, 7), mat, parent);
+    dir.normalize(); o.position.copy(from).addScaledVector(dir, len / 2);
+    o.quaternion.setFromUnitVectors(V(0, 1, 0), dir);
+    return o;
+  };
   const limb = (parent, a, b, r1, r2, mat) => {
     const dir = new THREE.Vector3().subVectors(b, a);
-    const o = add(new THREE.CylinderGeometry(r2, r1, dir.length(), 10), mat, parent);
+    const o = add(new THREE.CylinderGeometry(r2, r1, dir.length(), 12), mat, parent);
     o.position.copy(a).addScaledVector(dir, 0.5);
     o.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
-    add(new THREE.SphereGeometry(r2 * 1.15, 8, 8), mat, parent, b.x, b.y, b.z);
+    lump(r2 * 1.3, r2 * 1.3, r2 * 1.3, mat, parent, b.x, b.y, b.z);
     return o;
   };
 
-  // jambes articulées à la hanche et au genou
+  // jambes épaisses, pliées à l'envers
   const legs = [-1, 1].map((side) => {
-    const hip = new THREE.Group(); hip.position.set(side * 0.13, 1.02, 0); body.add(hip);
-    limb(hip, V(0, 0, 0), V(0, -0.5, 0.03), 0.095, 0.065, rags);
-    const knee = new THREE.Group(); knee.position.set(0, -0.5, 0.03); hip.add(knee);
-    limb(knee, V(0, 0, 0), V(0, -0.46, -0.04), 0.062, 0.04, skin);
-    add(new THREE.BoxGeometry(0.12, 0.09, 0.28), black, knee, 0, -0.475, 0.03);
+    const hip = new THREE.Group(); hip.position.set(side * 0.24, 0.98, 0); body.add(hip);
+    lump(0.17, 0.3, 0.2, hide, hip, 0, -0.18, 0.04);
+    limb(hip, V(0, -0.1, 0), V(side * 0.03, -0.48, 0.16), 0.15, 0.09, hide);
+    const knee = new THREE.Group(); knee.position.set(side * 0.03, -0.48, 0.16); hip.add(knee);
+    limb(knee, V(0, 0, 0), V(0, -0.25, -0.24), 0.1, 0.06, flesh);
+    limb(knee, V(0, -0.25, -0.24), V(0, -0.47, -0.1), 0.07, 0.055, flesh);
+    lump(0.11, 0.06, 0.16, hide, knee, 0, -0.47, -0.04);
+    for (const x of [-0.07, 0, 0.07]) spike(knee, V(x, -0.48, 0.07), V(x, -0.15, 1), 0.13, 0.025);
     return { hip, knee };
   });
 
-  // torse, côtes saillantes et tablier
-  limb(upper, V(0, 0, 0), V(0, 0.62, 0.02), 0.15, 0.19, rags);
-  add(new THREE.SphereGeometry(0.17, 14, 10), rags, upper).scale.set(1.1, 0.8, 0.8);
-  add(new THREE.PlaneGeometry(0.38, 1.05), apron, upper, 0, -0.02, 0.215).rotation.x = -0.05;
-  for (const x of [-0.23, 0.23]) add(new THREE.SphereGeometry(0.1, 10, 8), rags, upper, x, 0.6, 0);
-
-  // tête : sac de toile noué, deux yeux rouges, bouche cousue ou béante
-  const head = new THREE.Group(); head.position.set(0, 0.86, 0.09); upper.add(head);
-  limb(upper, V(0, 0.62, 0.02), V(0, 0.8, 0.08), 0.06, 0.05, skin);
-  const bag = new THREE.SphereGeometry(0.16, 24, 18);
-  const p = bag.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + Math.sin(x * 61 + y * 23) * 0.04 + Math.sin(y * 47 + z * 53) * 0.04;
-    p.setXYZ(i, x * f * 0.9, y * f * 1.15, z * f * 0.88);
+  // tronc : bassin étroit, poitrail énorme, bosse hérissée
+  lump(0.2, 0.22, 0.18, hide, upper, 0, 0.06, 0);
+  lump(0.24, 0.3, 0.22, flesh, upper, 0, 0.28, 0.04);
+  lump(0.46, 0.34, 0.32, flesh, upper, 0, 0.6, 0.02);
+  lump(0.38, 0.3, 0.3, hide, upper, 0, 0.74, -0.13);
+  for (let i = 0; i < 8; i++) {
+    const y = 0.08 + i * 0.12, z = -0.14 - Math.sin((i / 7) * 2.7) * 0.25;
+    spike(upper, V(0, y, z), V(0, 0.45, -1), 0.13 + Math.sin((i / 7) * 3.14) * 0.16, 0.04);
   }
-  bag.computeVertexNormals(); add(bag, sack, head);
-  add(new THREE.TorusGeometry(0.08, 0.009, 6, 20).rotateX(Math.PI / 2), rope, head, 0, -0.158, 0);
-  for (const x of [-0.056, 0.056]) {
-    add(new THREE.SphereGeometry(0.031, 10, 8), black, head, x, 0.03, 0.128).scale.z = 0.4;
-    add(new THREE.SphereGeometry(0.011, 8, 8), eye, head, x, 0.03, 0.145);
-  }
-  const shut = new THREE.Group(); head.add(shut);
-  add(new THREE.BoxGeometry(0.11, 0.007, 0.01), black, shut, 0, -0.065, 0.142);
-  for (let i = -2; i <= 2; i++) add(new THREE.BoxGeometry(0.006, 0.035, 0.01), black, shut, i * 0.022, -0.065, 0.144).rotation.z = i * 0.12;
-  const gape = add(new THREE.SphereGeometry(0.05, 14, 10), black, head, 0, -0.078, 0.118);
-  gape.scale.set(1, 1.35, 0.6); gape.visible = false;
-  add(new THREE.BoxGeometry(0.016, 0.09, 0.008), blood, head, 0.03, -0.11, 0.14);
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) // côtes à nu
+    add(new THREE.TorusGeometry(0.2 + i * 0.022, 0.014, 6, 16, 1.25), bone, upper, side * 0.06, 0.28 + i * 0.095, 0.1 + i * 0.022)
+      .rotation.set(Math.PI / 2, 0, side > 0 ? 0.25 : Math.PI - 1.5);
 
-  // longs bras et mains griffues
+  // tête basse et allongée, mâchoire qui s'ouvre
+  const head = new THREE.Group(); head.position.set(0, 0.85, 0.34); upper.add(head);
+  limb(upper, V(0, 0.68, 0.06), V(0, 0.85, 0.27), 0.17, 0.11, flesh);
+  lump(0.17, 0.14, 0.2, hide, head, 0, 0.04, 0);
+  lump(0.12, 0.07, 0.17, flesh, head, 0, 0.0, 0.16);
+  for (const x of [-0.085, 0.085]) {
+    add(new THREE.SphereGeometry(0.036, 10, 8), maw, head, x, 0.065, 0.17);
+    add(new THREE.SphereGeometry(0.017, 10, 8), eye, head, x, 0.065, 0.202);
+  }
+  for (const side of [-1, 1]) spike(head, V(side * 0.11, 0.12, -0.02), V(side * 0.7, 0.8, -0.6), 0.3, 0.045);
+  add(new THREE.SphereGeometry(0.1, 14, 10), maw, head, 0, -0.06, 0.13).scale.set(1.1, 0.7, 1);
+  const jaw = new THREE.Group(); jaw.position.set(0, -0.04, 0.03); head.add(jaw);
+  lump(0.12, 0.045, 0.16, flesh, jaw, 0, -0.08, 0.14);
+  for (let i = 0; i < 9; i++) {
+    const a = -1.2 + i * 0.3, x = Math.sin(a) * 0.1, z = Math.cos(a) * 0.12, len = 0.05 + (i % 2) * 0.03;
+    spike(head, V(x, -0.035, 0.17 + z), V(x * 0.5, -1, 0.1), len, 0.014);
+    spike(jaw, V(x, -0.06, 0.15 + z), V(x * 0.5, 1, 0.1), len * 0.9, 0.013);
+  }
+
+  // bras de gorille, griffes au ras du sol
   const arms = [-1, 1].map((side) => {
-    const arm = new THREE.Group(); arm.position.set(side * 0.27, 0.58, 0); upper.add(arm);
-    const elbow = V(side * 0.07, -0.52, 0.02), wrist = V(side * 0.08, -1.04, 0.14);
-    limb(arm, V(0, 0, 0), elbow, 0.062, 0.042, rags);
-    limb(arm, elbow, wrist, 0.038, 0.026, skin);
+    const arm = new THREE.Group(); arm.position.set(side * 0.46, 0.68, 0); upper.add(arm);
+    lump(0.2, 0.18, 0.19, hide, arm, 0, 0, 0);
+    const elbow = V(side * 0.14, -0.48, -0.04), wrist = V(side * 0.12, -0.98, 0.14);
+    limb(arm, V(0, 0, 0), elbow, 0.14, 0.085, flesh);
+    limb(arm, elbow, wrist, 0.09, 0.11, hide);
+    lump(0.1, 0.11, 0.09, flesh, arm, wrist.x, wrist.y - 0.06, wrist.z);
+    spike(arm, elbow, V(side * 0.5, -0.1, -1), 0.2, 0.035);
     for (let i = 0; i < 4; i++) {
-      const base = V(wrist.x + (i - 1.5) * 0.022, wrist.y - 0.04, wrist.z);
-      const k = V(base.x + (i - 1.5) * 0.014, base.y - 0.11, base.z + 0.02);
-      limb(arm, base, k, 0.011, 0.008, skin);
-      limb(arm, k, V(k.x, k.y - 0.1, k.z + 0.07), 0.008, 0.002, blood);
+      const base = V(wrist.x + (i - 1.5) * 0.055, wrist.y - 0.13, wrist.z + 0.03);
+      spike(arm, base, V((i - 1.5) * 0.12, -1, 0.55), 0.22, 0.027);
     }
     return arm;
   });
 
-  const open = (on) => { shut.visible = !on; gape.visible = on; };
+  const open = (on) => { jaw.rotation.x = on ? 0.85 : 0.12; };
+  open(false);
   return { root, body, head, open, arms, legs };
 }
 
@@ -136,7 +159,7 @@ function path(world, from, to) {
 
 export function createBrain(monster) {
   const brain = {
-    state: 'patrol', target: null, lastSeen: null, timer: 0, grace: 9, waypoint: null, music: null, health: 2, stun: 0, fall: 0, gait: 0, pace: 0, last: null, step: false,
+    state: 'patrol', target: null, lastSeen: null, timer: 0, grace: 9, waypoint: null, health: 2, stun: 0, fall: 0, gait: 0, pace: 0, last: null, step: false,
     reset(world) {
       monster.root.position.copy(world.monsterStart);
       monster.open(false);
@@ -152,8 +175,7 @@ export function createBrain(monster) {
       this.stun = 1.3; this.state = 'search'; this.lastSeen = from.clone(); this.timer = 6;
       return false;
     },
-    // la musique couvre les bruits
-    hear(pos) { if (this.state !== 'chase' && !this.dead && !this.music) { this.state = 'search'; this.lastSeen = pos.clone(); this.timer = 4; } },
+    hear(pos) { if (this.state !== 'chase' && !this.dead) { this.state = 'search'; this.lastSeen = pos.clone(); this.timer = 4; } },
     update(dt, world, player, speed) {
       const pos = monster.root.position;
       this.grace -= dt;
@@ -164,11 +186,8 @@ export function createBrain(monster) {
       const facing = new THREE.Vector3(0, 0, 1).applyQuaternion(monster.root.quaternion);
       const inView = facing.dot(flatPlayer.clone().sub(pos).normalize()) > 0.2;
       const range = (player.light ? 13 : 7) * (player.sight || 1);
-      // absorbée par la musique, elle ne remarque que ce qui passe tout près
-      const notices = this.state === 'lure'
-        ? dist < 4 && (inView || dist < 1.6)
-        : dist < range && (inView || dist < 3.5 || (player.running && dist < 10));
-      const sees = this.grace <= 0 && !player.hidden && notices && canSee(world, pos, flatPlayer);
+      const sees = this.grace <= 0 && !player.hidden && dist < range &&
+        (inView || dist < 3.5 || (player.running && dist < 10)) && canSee(world, pos, flatPlayer);
       let spotted = false;
       if (sees) {
         spotted = this.state !== 'chase';
@@ -177,17 +196,9 @@ export function createBrain(monster) {
         this.timer -= dt;
         if (this.timer <= 0) { this.state = 'search'; this.timer = 5; }
       }
-      if (this.music && this.state !== 'chase') this.state = 'lure';
 
       let goal, v = speed * 0.45;
       if (this.state === 'chase') { goal = sees ? flatPlayer : this.lastSeen; v = speed; }
-      else if (this.state === 'lure') {
-        goal = this.music; v = speed * 0.75;
-        if (pos.distanceTo(goal) < 0.9) { // penchée sur la boîte
-          monster.root.rotation.y = Math.atan2(goal.x - pos.x, goal.z - pos.z);
-          goal = null;
-        }
-      }
       else if (this.state === 'search') {
         goal = this.lastSeen; v = speed * 0.65;
         if (pos.distanceTo(goal) < 0.4) { this.timer -= dt; goal = null; monster.root.rotation.y += dt * 1.6; }
