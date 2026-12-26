@@ -14,6 +14,7 @@ Dans le tableau de bord Cloudflare : Workers & Pages → créer une application 
 - `js/monster.js` : la créature et son comportement
 - `js/main.js` : contrôles, énigmes, peurs
 - `js/audio.js` : bande son
+- `js/fullscreen.js` : bouton plein écran et passage à l'horizontale
 - `js/gun.js` : pistolet (clic ou T), elle réapparaît 35 s après être tombée
 - `js/scares.js` : porte, chaise, silhouette, pas, coupure de courant
 - `js/weather.js` : pluie, éclairs, tonnerre

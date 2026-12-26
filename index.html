@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Cache-cache</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <style>
@@ -48,6 +53,8 @@
   #ammo { position: absolute; top: calc(max(16px, env(safe-area-inset-top)) + 46px); left: max(18px, env(safe-area-inset-left)); font-size: .95rem; opacity: .7; } #bRun { right: 0; bottom: 78px; } #bRun.held { background: #d9d4ca; color: #111; }
   #bPause { position: fixed; z-index: 5; display: none; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); width: 42px; height: 42px; font-size: 1.1rem; letter-spacing: 2px; opacity: .7; }
 
+  #bFull { position: fixed; z-index: 11; top: max(10px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 50px); width: 42px; height: 42px; display: grid; place-items: center; opacity: .7; }
+  #fullTip { position: fixed; z-index: 12; top: calc(max(10px, env(safe-area-inset-top)) + 50px); right: 12px; left: 12px; margin-left: auto; max-width: 330px; padding: 12px 14px; background: #000e; border: 1px solid #fff4; border-radius: 10px; line-height: 1.5; }
   .screen { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 24px; overflow: auto; }
   .screen.on { display: flex; }
   .screen h1 { font-weight: 400; font-size: clamp(2.8rem, 12vw, 6rem); line-height: 1; }
@@ -94,6 +101,9 @@
 </div>
 <div id="buttons"><button id="bRun">courir</button><button id="bLight">lampe</button><button id="bAct">agir</button><button id="bShoot">tirer</button></div>
 <button id="bPause" aria-label="Pause">II</button>
+
+<button id="bFull" aria-label="Plein écran"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+<div id="fullTip" hidden></div>
 
 <div class="screen on" id="menu">
   <h1>Cache-cache</h1>
@@ -143,6 +153,7 @@ ZQSD : avancer · Maj : courir · E : agir · F : lampe · clic ou T : tirer</sp
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
+<script src="js/fullscreen.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>
